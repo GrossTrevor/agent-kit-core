@@ -1,6 +1,6 @@
 ---
 name: {{SKILL_ONBOARD}}
-description: Onboard a repo (single app or monorepo) to the kit after it is enabled. Read it like a new engineer, write {{PROJECT_NOTES_FILE}} and REVIEW.md, make the fast checks pass with tests provably running, choose the e2e framework, audit existing code, and list outward-facing commands.
+description: Onboard a repo (single app or monorepo) to the kit after it is enabled; write {{PROJECT_NOTES_FILE}} and REVIEW.md, make the fast checks pass with tests provably running, and audit existing code.
 ---
 # /{{SKILL_ONBOARD}}
 

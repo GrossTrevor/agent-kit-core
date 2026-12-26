@@ -1,6 +1,6 @@
 ---
 name: {{SKILL_STATUS}}
-description: Say where a kit-enabled project stands in plain language, from kit-status output - where each spec is, what's next, what's waiting on the user, and what threatens the dates. Use when the user asks where things stand, what's blocked, what's waiting on the user, or whether the dates still hold.
+description: Say where a kit-enabled project stands, from kit-status output. Use when the user asks where things stand, what's blocked, what's waiting on the user, or whether the dates still hold.
 ---
 # /{{SKILL_STATUS}} [spec]
 

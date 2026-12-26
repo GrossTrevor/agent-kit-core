@@ -1,6 +1,6 @@
 ---
 name: moab
-description: Experimental. A campaign over several nights. /moab plan writes the campaign with the user (goal, done, budget, one-night stages, risks, rollback, delegation). /moab checkin is the ten-minute morning check-in that clears last night and prepares tonight's Hawthorne stage. Also /moab status, stop, resume and close. Use for /moab, or when the user wants work bigger than one night to run unattended night after night.
+description: Experimental. A campaign over several nights. /moab plan writes it, /moab checkin clears last night and prepares tonight. Also /moab status, stop, resume and close. Use for /moab, or for work bigger than one night to run unattended.
 ---
 # /moab plan <campaign> | checkin <campaign> | status | stop | resume | close  (experimental)
 

@@ -1,6 +1,6 @@
 ---
 name: hawthorne
-description: The overnight long-run mode. /hawthorne prep clears every question and permission prompt while the user is at the keyboard; /hawthorne run is the unattended lead, which never asks and parks what it can't decide; /hawthorne report explains the morning report. Use for /hawthorne, or when the user wants to leave a batch of specs running overnight.
+description: The overnight long-run mode. /hawthorne prep, run (the unattended lead) and report (the morning report). Use for /hawthorne, or when the user wants to leave a batch of specs running overnight.
 ---
 # /hawthorne prep <slug...> | run <run id> | resume <run id> | report
 

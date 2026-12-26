@@ -1,6 +1,6 @@
 ---
 name: decide
-description: Walk the user through open decisions from decisions.md, one at a time, earliest-blocking first, with more detail on request, then record each answer and report what it unblocked. Use for /decide [spec], or when the user asks to go through open questions or decisions.
+description: Walk the user through open decisions from decisions.md, one at a time, and record each answer. Use for /decide [spec], or when the user asks to go through open questions or decisions.
 ---
 # /decide [spec]
 
