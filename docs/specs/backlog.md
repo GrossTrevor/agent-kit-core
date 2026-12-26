@@ -2652,3 +2652,14 @@ From the review of ship/core-0-10-0-measure-f4 (low): when agent-eval is killed 
 - **Revisit when:** none
 
 docs/specs/core-0-10-0-measure/design.md line 29 describes a try's permissions as they were before D-5 A allowed every sandboxed Bash command.
+
+### B-311: plan-dag's grader misreads some rare owner and verify wordings
+- **Kind:** limit · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-26
+- **Source:** none
+- **Revisit when:** none
+
+From the review of ship/core-0-10-0-measure-d6 (approve, 6965a0a). The grader reads free text by word rules and gets some wordings wrong. The tasks are frozen until core-0-10-0's last sweep, so read the kept plan before trusting a plan-dag verdict.
+- `Owned by another task:` counts as ownership, as on main before the fix; `Owned by T1:` inside T1 itself doesn't.
+- Not read: a label with a comma on a line that is neither a list item nor bold, and a backquoted label that holds a digit.
+- A bullet such as `verification that it works: not planned` counts as a verify line when the task has no other.
