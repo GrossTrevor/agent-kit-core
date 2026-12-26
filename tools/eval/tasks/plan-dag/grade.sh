@@ -105,6 +105,8 @@ found=$(LC_ALL=C timeout -k 5 60 awk '
   function label_of(l, whole,   k) {
     k = kind_of(l); if (k != "") return k
     l = tolower(l); gsub(/[*_]/, "", l)
+    # What another task owns is no claim of this one.
+    if (l ~ /^owned by (t[0-9]|(the |an? )?(another|other|later|next|last) )/ || l ~ /^(the )?(another|other|later|next|last) tasks? owns?/) return ""
     if (l ~ /^verif(y|ication)[^a-z:`][^:`]*(:| - )/ || l ~ /^verif(y|ication) *[,;([][^:`]*$/) return "ver"
     if (l ~ /^(owns|owned)[^a-z:`][^:`]*(:| - )/ || l ~ /^(owns|owned) *[,;([][^:`]*$/) return "own"
     if (l ~ /^([a-z-]+ )?(not|never|nobody|none|no-one|nothing) owns?/) return ""
