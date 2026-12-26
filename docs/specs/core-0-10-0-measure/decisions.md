@@ -100,3 +100,23 @@ The money checks count the extra check's $0.01, so refusing with exit 1 fails th
 **Recommendation:** A, because refusals add noise to a comparison that only catches clear losses. Confidence: medium.
   What would change it: refusals still showing in the second short run. If it turns out wrong: revert one line before the baseline.
 **Timeline impact:** A: the baseline starts about an hour later. B: none.
+
+### D-6: Do we fix the two faulty eval tasks before judging the context diet?            [blocks: the after-S2 sweep]  [reversible: costly]
+**Status:** open · **Raised:** 2026-12-26 by lead
+**Why it matters now:** a comparison needs the same tasks on both sides, so a later fix means repeating every sweep run so far. Left alone, the drop rule can reject a good change by chance.
+**Context:**
+- Two baselines of the same 0.9.1 text both passed 26 of 30, yet `compare --rule diet` says DROP on rule 2: plan-dag went from 3 of 3 to 1.
+- plan-dag: all three kept plans are serial and share no file in parallel. The grader failed two because it can't read a label with a comma (`owns, test step:`, `verify, each must exit 0:`). Without the first comma one passes, and the other then fails on the second label.
+- review-clean, 1 of 3 in both: its "correct" diff has a real gap. R1 says `clamp` returns 0 and no test checks it; with `return 1` added, its tests still pass. All three reviewers found it.
+- The first baseline kept no output, so its brief-ask and impl-locked failures can't be checked.
+- A sweep took 5.5 minutes and $7.39.
+
+**Options:**
+  A. Fix both, then run one new baseline with `--keep`. About $7 and a small branch. The two baselines so far are only used to judge noise.
+  B. Keep the tasks. Free, but plan-dag can fail a good diet, and review-clean measures little.
+  (C. defer: S2 is built tonight either way, but its sweep waits)
+
+**Recommendation:** A, because both faults are shown and the baseline is cheap to repeat today. Confidence: high.
+  What would change it: nothing short of the fix needing a wider change to the graders.
+  If it turns out wrong: we'd see it in the new baseline's kept output, at about $7 a repeat.
+**Timeline impact:** A: none, if the fix is merged before the after-S2 sweep. B: none, or a night lost to a false DROP. C: the S2 merge waits.
