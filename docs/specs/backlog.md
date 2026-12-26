@@ -2528,7 +2528,7 @@ Each install that works replaces the kit's `pending/` directory whole, saved edi
 
 ### B-297: Eval harness: a label at its cap still pays for an isolation check
 - **Kind:** follow-up · **Size:** S · **Target:** none
-- **Status:** open · **Filed:** 2026-12-26 by hawthorne
+- **Status:** done core-0-10-0-measure F4, PR 59 · **Filed:** 2026-12-26 by hawthorne
 - **Source:** core-0-10-0-measure review r1 (F4)
 - **Revisit when:** none
 
@@ -2620,3 +2620,35 @@ In a sweep, a try can read the scratch repos of the tries beside it, and only th
 In S1, the run guard (`hooks/hawthorne-guard.sh`, `lib/hawthorne/policy.sh`) refused Bash heredocs and redirects whose body only mentioned git or other commands, because it reads the body as commands. Several agents lost work to it, and one stopped with nothing written. Reading fail-closed is right; the cost is that agents aren't told. The agent texts or the refusal message could say "write files with the Write tool".
 
 Also seen: a commit message with an escaped quote (`'\''`) after `cd <worktree> &&` was refused as "more than one command", where the documented exception allows that form.
+
+### B-307: A short output for kit-status, decision list and hawthorne report
+- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-26
+- **Source:** none
+- **Revisit when:** none
+
+From IA-2, left out of core-0-10-0-context: a short output for kit-status, kit-status decision list and hawthorne report, for agents that need one fact and now read the whole screen.
+
+### B-308: Trim this repo's own AGENTS.md
+- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-26
+- **Source:** none
+- **Revisit when:** none
+
+This repo's AGENTS.md is 20.8 KB and loads in every session here. Left out of core-0-10-0-context, which only cuts what the core loads everywhere.
+
+### B-309: agent-eval: rebuild a label's result file before the cap test
+- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-26
+- **Source:** none
+- **Revisit when:** none
+
+From the review of ship/core-0-10-0-measure-f4 (low): when agent-eval is killed after the last try is recorded but before the label's result file is rebuilt, a label at its cap is refused as incomplete. Raising the limit finishes it, and no try or spend is lost. Fix: rebuild the file from the records before the cap test.
+
+### B-310: core-0-10-0-measure design.md: a try's permissions are outdated since D-5
+- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-26
+- **Source:** none
+- **Revisit when:** none
+
+docs/specs/core-0-10-0-measure/design.md line 29 describes a try's permissions as they were before D-5 A allowed every sandboxed Bash command.
