@@ -102,7 +102,9 @@ The money checks count the extra check's $0.01, so refusing with exit 1 fails th
 **Timeline impact:** A: the baseline starts about an hour later. B: none.
 
 ### D-6: Do we fix the two faulty eval tasks before judging the context diet?            [blocks: the after-S2 sweep]  [reversible: costly]
-**Status:** open · **Raised:** 2026-12-26 by lead
+**Status:** decided · **Raised:** 2026-12-26 by lead · **Decided:** 2026-12-26
+**Answer (user):** A: fix both tasks, then one new baseline with --keep. By the user.
+**Unblocked:** the after-S2 sweep
 **Why it matters now:** a comparison needs the same tasks on both sides, so a later fix means repeating every sweep run so far. Left alone, the drop rule can reject a good change by chance.
 **Context:**
 - Two baselines of the same 0.9.1 text both passed 26 of 30, yet `compare --rule diet` says DROP on rule 2: plan-dag went from 3 of 3 to 1.
