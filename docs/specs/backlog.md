@@ -2663,3 +2663,11 @@ From the review of ship/core-0-10-0-measure-d6 (approve, 6965a0a). The grader re
 - `Owned by another task:` counts as ownership, as on main before the fix; `Owned by T1:` inside T1 itself doesn't.
 - Not read: a label with a comma on a line that is neither a list item nor bold, and a backquoted label that holds a digit.
 - A bullet such as `verification that it works: not planned` counts as a verify line when the task has no other.
+
+### B-312: agent-eval: skip hidden folders in tools/eval/tasks
+- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-26
+- **Source:** none
+- **Revisit when:** none
+
+agent-eval lists every folder under tools/eval/tasks as a task, hidden ones too. Claude Code leaves an empty .claude folder in a directory its shell works in, and `list` and `run` then stop with "task .claude: task.json is missing or not a valid task". Skip names that start with a dot (tools/agent-eval.sh, the find at line 36).
