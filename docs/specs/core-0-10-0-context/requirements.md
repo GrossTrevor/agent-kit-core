@@ -84,8 +84,9 @@ it named one, and what the user would say to want it. EVERY agent and skill desc
 R13. No agent source, no skill body, no adapter key, and no default SHALL change. `kit-status decision add`, `answer`, `list` and
 `show` SHALL behave as in 0.9.1.
 
-R14. EVERY locked test SHALL pass unchanged. The one locked edit is the user's, before the stage: the five descriptions and
-their ten sums in `tests/fixtures/render-0.4.0.sha256`.
+R14. EVERY locked test SHALL pass unchanged. The two locked edits are the user's, before the stage: the five descriptions and
+their ten sums in `tests/fixtures/render-0.4.0.sha256`, on main; and R8's six lines in
+`tests/fixtures/hawthorne-overlay-0.5.0.txt`, on the stage branch (D-3 A).
 
 ### Proof
 

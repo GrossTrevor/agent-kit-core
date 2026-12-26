@@ -40,3 +40,21 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
 **Recommendation:** A, because it is one patch and the text is mostly explanation, not triggers. Confidence: medium.
   What would change it: another test that pins a description. If it turns out wrong: a skill stops being picked up, and its one commit is reverted.
 **Timeline impact:** A: a few minutes today. B: an hour or more. C: a re-approval.
+
+### D-3: Will you make a second locked edit, to the overlay fixture, so a run may use `kit-status decision template` (R8)?            [blocks: T2, S2 prep]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-12-26 by planner · **Decided:** 2026-12-26
+**Answer (user):** A: the user makes the fixture edit on the stage branch before prep. By the user.
+**Unblocked:** T2, S2 prep
+**Why it matters now:** R14 says your descriptions patch is the only locked edit. That is wrong: R8's overlay row also changes a locked fixture. Without an answer T2 parks, and every later task waits for it.
+**Context:**
+- `tests/fixtures/hawthorne-overlay-0.5.0.txt` holds the dry run and the allow list byte for byte. With the row, `test-contract-fold.sh` fails 12 checks and `test-hawthorne-ask-rules.sh` 8. With the six-line edit both pass (run on a prototype, 2026-12-26).
+- The campaign keeps fixture edits yours. On main the edit fails until T2 lands, and preflight verifies main, so it goes on the stage branch, as in core-0-9-0-notify D-3 A.
+- Without the row the command still runs in the sandbox, but the auto-mode classifier may refuse it.
+
+**Options:**
+  A. Apply the fixture edit on the stage branch before prep. T2 goes first. About five minutes.
+  B. Drop R8 and T2. No fixture edit; a night's agent may be refused the format, and then parks with a brief written from memory.
+  (C. defer: S2 doesn't start tonight)
+**Recommendation:** A, because it keeps the approved spec and has worked before. Confidence: high.
+  What would change it: no time before prep. If it turns out wrong: revert T2 and the edit together.
+**Timeline impact:** A: none. B: none, about 40 minutes less work. C: one night.
