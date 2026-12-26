@@ -94,6 +94,8 @@ found=$(LC_ALL=C timeout -k 5 60 awk '
   }
   function kind_of(l) {
     l = tolower(l); gsub(/[*_]/, "", l)
+    # "owns, test step:" and "verify, each must exit 0:" are the same fields (D-6).
+    if (l ~ /^[a-z]+,[^:`]*:/) sub(/,[^:]*:/, ":", l)
     if (l !~ /^(goal|requirements?|satisfies|covers|size|milestones?|owns|owned|files?|deps|depends|dependencies|verify|verification|risks?|notes?)( [a-z]+)?( [a-z]+)?( [a-z]+)? *(\([^)]*\))? *(:|- |`|$)/) return ""
     if (l ~ /^(own|file)/) return "own"
     return l ~ /^verif/ ? "ver" : "other"
