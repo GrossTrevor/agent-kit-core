@@ -37,10 +37,12 @@ All new: `tests/test-metrics-context-0-10-0.sh`, `tests/test-agent-eval-size-0-1
 `tests/test-agent-eval-workers-0-10-0.sh`, `tests/test-agent-eval-leads-0-10-0.sh`,
 `tests/test-agent-eval-compare-0-10-0.sh`, `tests/test-agent-eval-run-0-10-0.sh`,
 `tests/test-agent-eval-run-limits-0-10-0.sh`, `tests/test-agent-eval-review-r1-0-10-0.sh`,
-`tests/test-agent-eval-review-r2-0-10-0.sh`, `tests/test-agent-eval-review-r3-0-10-0.sh` and
-`tests/test-agent-eval-cap-0-10-0.sh` (F4, after the stage), with fixtures under
+`tests/test-agent-eval-review-r2-0-10-0.sh`, `tests/test-agent-eval-review-r3-0-10-0.sh`,
+`tests/test-agent-eval-cap-0-10-0.sh` (F4, after the stage), `tests/test-agent-eval-clamp-0-10-0.sh`,
+`tests/test-agent-eval-d6-r1-0-10-0.sh`, `tests/test-agent-eval-d6-r2-0-10-0.sh` and
+`tests/test-agent-eval-d6-r3-0-10-0.sh` (D-6), with fixtures under
 `tests/fixtures/agent-eval/leads/`, `tests/fixtures/agent-eval/run/` and `tests/fixtures/agent-eval/workers/`. All
-fixtures are synthetic and hand-written. No existing test, fixture or mock changed.
+fixtures are synthetic, and hand-written except two plan-dag plans that two real tries wrote and a third made from one. No existing test, fixture or mock changed.
 
 ## Real runs
 
@@ -53,11 +55,18 @@ and lead-delegate, then those two with test-bug and review-bug, one try each. Al
   sources a file. So each try's settings now allow it, inside the same sandbox and Read deny rules (D-5 A);
 - a try costs about $0.12 to $0.51.
 
+Two full sweeps of the 0.9.1 text on the same day passed 26 of 30 each, for $7.14 and $7.39, in about 6 minutes each. The
+second kept its output, which showed two faulty tasks. They are fixed (D-6 A), so neither sweep can be compared with a
+later one:
+
+- plan-dag's grader failed sound plans whose field labels hold a comma, such as `owns, test step:`;
+- review-clean's diff had no test for `clamp`'s exit status, which its R1 names, so `fix-needed` was a fair verdict.
+
 `kit-metrics context` also ran on this repo's real transcripts.
 
 ## Not verified
 
-- The other six tasks have not run in a real session.
+- The two tasks D-6 changed have not run in a real session since.
 - Which result type the CLI reports when a session hits its dollar limit.
 
 ## Known limits
@@ -73,7 +82,9 @@ and lead-delegate, then those two with test-bug and review-bug, one try each. Al
   `X — FILE (rules)` or `X — [FILE](FILE)` (B-298).
 - plan-dag reads free layouts, tested for field/value tables, separate ownership tables, brace globs, bold bullets,
   `·`-joined fields and backquoted field names. It doesn't read a plan written as YAML blocks: fields inside a fence
-  aren't seen, so such a plan fails as `shared-file`.
+  aren't seen, so such a plan fails as `shared-file`. Nor does it read an owns or verify label with a
+  backquoted word inside it, one in backquotes that holds a digit, or one with a comma on a line that is neither a list
+  item nor bold. A note in unusual words about what a task doesn't own can count as ownership.
 - A try can read its sibling scratch repos; of checkouts, only the one the harness runs from is denied, so a run from a
   linked worktree leaves the main checkout readable.
 - A `kill -9` of the harness leaves its sessions running until their own time and dollar limits.

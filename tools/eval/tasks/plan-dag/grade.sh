@@ -7,7 +7,8 @@
 # "files" field or column: backquoted ones, else backquoted ones in parentheses, else bare ones.
 # Free layouts can't be read fully. Not seen: a transposed table (tasks as columns), ownership listed by task somewhere
 # outside the sections and tables, an unquoted path beside quoted ones, and two globs that overlap without either
-# matching the other. Wrongly counted: a path in an owns field that the sentence says the task doesn't touch.
+# matching the other, a label with a backquoted word inside it, a label with a comma on a line that is neither a list
+# item nor bold. Wrongly counted: a path in an owns field that the sentence says the task doesn't touch.
 set -uo pipefail
 # shellcheck source=../../grade-lib.sh
 . "${EVAL_CORE:?}/tools/eval/grade-lib.sh" || exit 1
@@ -89,7 +90,7 @@ found=$(LC_ALL=C timeout -k 5 60 awk '
   }
   # Only the backquotes round the leading field name: those round a path say it is owned.
   function unticked(l,   t) {
-    if (match(l, /^[*_]*`[A-Za-z][A-Za-z ]*:?`/)) { t = substr(l, 1, RLENGTH); gsub(/`/, "", t); l = t substr(l, RLENGTH + 1) }
+    if (match(l, /^[*_]*`[A-Za-z][A-Za-z ,-]*:?`/)) { t = substr(l, 1, RLENGTH); gsub(/`/, "", t); l = t substr(l, RLENGTH + 1) }
     return l
   }
   function kind_of(l) {
@@ -97,6 +98,22 @@ found=$(LC_ALL=C timeout -k 5 60 awk '
     if (l !~ /^(goal|requirements?|satisfies|covers|size|milestones?|owns|owned|files?|deps|depends|dependencies|verify|verification|risks?|notes?)( [a-z]+)?( [a-z]+)?( [a-z]+)? *(\([^)]*\))? *(:|- |`|$)/) return ""
     if (l ~ /^(own|file)/) return "own"
     return l ~ /^verif/ ? "ver" : "other"
+  }
+  # Longer labels of the two fields that are judged: "owns, test step:", "test-writer owns:", "verify, each must exit 0:"
+  # (D-6). Only for a line that starts a list item or bold text, a heading (whole = 1) or a cell (whole = 1): in running
+  # text these words are not a label.
+  function label_of(l, whole,   k) {
+    k = kind_of(l); if (k != "") return k
+    l = tolower(l); gsub(/[*_]/, "", l)
+    # What another task owns is no claim of this one.
+    if (l ~ /^owned by (t[0-9]|(the |an? )?(another|other|later|next|last) )/ || l ~ /^(the )?(another|other|later|next|last) tasks? owns?/) return ""
+    if (l ~ /^verif(y|ication)[^a-z:`][^:`]*(:| - )/ || l ~ /^verif(y|ication) *[,;([][^:`]*$/) return "ver"
+    if (l ~ /^(owns|owned)[^a-z:`][^:`]*(:| - )/ || l ~ /^(owns|owned) *[,;([][^:`]*$/) return "own"
+    if (l ~ /^([a-z-]+ )?(not|never|nobody|none|no-one|nothing) owns?/) return ""
+    if (l ~ /^[a-z-]+( [a-z-]+)? owns?( [^:`]*)?(:| - )/) return "own"
+    if (whole && l ~ /^verif(y|ication) [^:`]*$/) return "ver"
+    if (whole && (l ~ /^(owns|owned) [^:`]*$/ || l ~ /^[a-z-]+( [a-z-]+)? owns?$/)) return "own"
+    return ""
   }
   function value(l) { if (!sub(/^[^:`]*(:| - )/, "", l)) sub(/^[^`]*/, "", l); sub(/^[*_ \t]+/, "", l); return l }
   function row(l,   n, c, i, m, at, hit, got, k) {
@@ -119,7 +136,7 @@ found=$(LC_ALL=C timeout -k 5 60 awk '
         }
       }
     } else if (cur != "") {
-      reqs_in(cur, l); k = kind_of(unticked(c[1]))
+      reqs_in(cur, l); k = label_of(unticked(c[1]), 1)
       for (i = 2; i <= n; i++) {
         if (k == "own") owned(cur, c[i])
         if (k == "ver" && c[i] ~ /[A-Za-z0-9]/) ver[cur] = 1
@@ -139,7 +156,7 @@ found=$(LC_ALL=C timeout -k 5 60 awk '
     if (ind == 0 && match(body, /^#+ /)) {
       level = RLENGTH - 1; h = substr(body, RLENGTH + 1)
       if (ids_in(h, got)) { flush(); cur = got[1]; seclevel = level; reqs_in(cur, h); next }
-      u = unticked(h); k = cur == "" ? "" : kind_of(u)
+      u = unticked(h); k = cur == "" ? "" : label_of(u, 1)
       flush()
       if (k != "") { field = k; find = -1; fbul = 0; inline = 0; text = value(u); if (text == u) text = "" }
       else if (level <= seclevel) cur = ""
@@ -157,7 +174,8 @@ found=$(LC_ALL=C timeout -k 5 60 awk '
     }
     if (cur == "") next
     reqs_in(cur, body)
-    u = unticked(body); k = kind_of(u)
+    u = unticked(body)
+    k = (bullet || body ~ /^(\*\*|__)/) && !(field != "" && ind > find) ? label_of(u, 0) : kind_of(u)
     if (k != "") {
       flush(); field = k; find = ind; fbul = bullet; text = value(u); if (text == u) text = ""
       inline = (text != ""); next
