@@ -38,8 +38,8 @@ All new: `tests/test-metrics-context-0-10-0.sh`, `tests/test-agent-eval-size-0-1
 `tests/test-agent-eval-compare-0-10-0.sh`, `tests/test-agent-eval-run-0-10-0.sh`,
 `tests/test-agent-eval-run-limits-0-10-0.sh`, `tests/test-agent-eval-review-r1-0-10-0.sh`,
 `tests/test-agent-eval-review-r2-0-10-0.sh`, `tests/test-agent-eval-review-r3-0-10-0.sh`,
-`tests/test-agent-eval-cap-0-10-0.sh` (F4, after the stage), `tests/test-agent-eval-clamp-0-10-0.sh` and
-`tests/test-agent-eval-d6-r1-0-10-0.sh` (D-6), with fixtures under
+`tests/test-agent-eval-cap-0-10-0.sh` (F4, after the stage), `tests/test-agent-eval-clamp-0-10-0.sh`,
+`tests/test-agent-eval-d6-r1-0-10-0.sh` and `tests/test-agent-eval-d6-r2-0-10-0.sh` (D-6), with fixtures under
 `tests/fixtures/agent-eval/leads/`, `tests/fixtures/agent-eval/run/` and `tests/fixtures/agent-eval/workers/`. All
 fixtures are synthetic, and hand-written except two plan-dag plans that two real tries wrote and a third made from one. No existing test, fixture or mock changed.
 
