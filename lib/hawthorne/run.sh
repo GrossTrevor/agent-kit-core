@@ -615,6 +615,14 @@ cmd_next() {
       if (( clamped )) && [[ "$reason" == other ]]; then st_update 'note("the stop file held an unknown reason; read as other")'; fi
     fi
   fi
+  # A plain ship branch's line is compared byte for byte, so only a stage's branch gets the key (D-7 B).
+  local nx_slug nx_ship nx_path
+  nx_slug=$(jq -r 'select(.action == "spec" and .complete) | .spec' <<<"$out") || die "couldn't read the next step"
+  nx_ship=$(jq -r 'select(.action == "spec" and .complete) | .ship // empty' <<<"$out") || die "couldn't read the next step"
+  if [[ -n "$nx_ship" && "$nx_ship" != "$PREFIX$nx_slug" ]]; then
+    nx_path=$(hw_review_path "$nx_slug" "$nx_ship" | hw_clean) || die "couldn't work out the review's path"
+    out=$(jq -c --arg p "$nx_path" '.review = $p' <<<"$out") || die "couldn't add the review's path"
+  fi
   printf '%s\n' "$out"
 }
 
@@ -1009,7 +1017,7 @@ cmd_spec() {
   grep -Eq -- "$(ka_get VERIFY_LINE_REGEX)" <<<"$line" || die "--verify-line must be $VC's summary line, pasted"
   # A review that doesn't approve refuses the first call (D-1): the lead gets one chance to fix and re-review, then the
   # spec finishes as not ready, so a review that never approves can't hold up a run.
-  local scoped notready=false verdict="" rpath="" ship rfile shown
+  local scoped notready=false verdict="" rpath="" ship rfile shown nofile=false
   scoped=$(st -r --arg s "$slug" '.specs[] | select(.slug == $s) | .scoped // false')
   if [[ "$partial" == false ]]; then
     ship=$(st -r --arg s "$slug" '.specs[] | select(.slug == $s) | .ship // empty'); ship=${ship:-$PREFIX$slug}
@@ -1033,7 +1041,8 @@ cmd_spec() {
           fi ;;
       esac
     else
-      say "No review found for $slug (looked for $rpath), so it's finished without one."
+      nofile=true
+      say "No review found for $slug (looked for ${rpath//[[:cntrl:]]/ }), so it's finished without one."
     fi
   fi
   # The change report is rewritten for each spec, so each one is kept with the run.
@@ -1043,9 +1052,10 @@ cmd_spec() {
     level=$(head -n1 "$src" | jq -Rs --arg re "$(ka_get RISK_LEVEL_REGEX)" 'sub("\\s+$"; "") | (match($re) | .captures[0].string) // null' 2>/dev/null) || level=null
     [[ -n "$level" ]] || level=null
   fi
-  st_update '.specs |= map(if .slug == $s then .finished = true | .verify_line = $l | .evidence = (if $e == "" then null else $e end) | .level = $v | .change_report = (if $k == "" then null else $k end) | .partial = $p | del(.not_ready) | if $nr then .not_ready = {verdict: $rv, path: $rp} else . end else . end) | note("\($s) wrapped up: \($l)")' \
+  # A missing review sits beside .specs, not in the spec's record, which is compared whole.
+  st_update '.specs |= map(if .slug == $s then .finished = true | .verify_line = $l | .evidence = (if $e == "" then null else $e end) | .level = $v | .change_report = (if $k == "" then null else $k end) | .partial = $p | del(.not_ready) | if $nr then .not_ready = {verdict: $rv, path: $rp} else . end else . end) | (if $nf then .reviews_missing[$s] = $rp else del(.reviews_missing[$s]?) end) | note("\($s) wrapped up: \($l)")' \
     --arg s "$slug" --arg l "$line" --arg e "$ev" --argjson v "$level" --arg k "$keep" --argjson p "$partial" \
-    --argjson nr "$notready" --arg rv "$verdict" --arg rp "$rpath"
+    --argjson nr "$notready" --arg rv "$verdict" --arg rp "$rpath" --argjson nf "$nofile"
   # The whole spec went through review and the verifier: its status moves on with it, or kit-status still says
   # "integrate, then review" in the morning. A partial run, or a campaign stage covering some tasks, isn't finished.
   if [[ "$partial" == false && "$scoped" != true ]]; then
