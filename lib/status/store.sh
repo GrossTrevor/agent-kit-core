@@ -261,12 +261,17 @@ view_json() {  # view_json <slug> → the computed view
   wdraw=$(ka_get FORECAST_WORKDAYS); wdraw=${wdraw//[[:space:]]/}
   # Unset, empty or invalid: null, so the arithmetic is 0.6.2's calendar days.
   [[ -z "$wdraw" ]] || wd=$(kc_workdays "$wdraw") || wd=null
+  # The record says only who has the spec; the run's state changes under it, so it is read on every call. An id that
+  # couldn't be a run's (ow_check's rule) or a jq that fails reads as no run, which leaves the step as it is.
+  local run rstate=""
+  run=$(jq -r '.owner | objects | select(.mode == "hawthorne" or .mode == "moab") | .run | strings' "$st" 2>/dev/null) || run=""
+  [[ ! "$run" =~ ^[A-Za-z0-9._-]+$ ]] || rstate=$(ow_run_state "$run")
   jq -n -L "$SLIB" --slurpfile s "$st" --slurpfile d "$CTX/dec-$slug.json" --slurpfile b "$CTX/box-$slug.json" \
     --slurpfile h "$(history_file)" --argjson files "$files" --arg now "$(now_ts)" --arg today "$(today)" \
     --arg rv "$rv" --arg rverdict "$rverdict" --argjson rconf "${rconf:-0}" --arg ev "$ev" --arg everdict "$everdict" \
     --argjson ship "$ship" --argjson last "${last:-0}" --argjson metrics "$(metrics_rows)" --argjson names "$(names_json)" \
-    --argjson workdays "$wd" --arg wdraw "$wdraw" --slurpfile bl "$(bl_map_file)" \
-    'include "view"; {backlog: $bl[0], workdays: $workdays, workdays_raw: $wdraw, status: $s[0], decisions: $d[0], boxes: $b[0], history: $h[0], files: $files, now: $now, today: $today,
+    --argjson workdays "$wd" --arg wdraw "$wdraw" --slurpfile bl "$(bl_map_file)" --arg rstate "$rstate" \
+    'include "view"; {backlog: $bl[0], run_state: $rstate, workdays: $workdays, workdays_raw: $wdraw, status: $s[0], decisions: $d[0], boxes: $b[0], history: $h[0], files: $files, now: $now, today: $today,
       review: {path: $rv, first: $rverdict, confirmed: $rconf}, evidence: {path: $ev, first: $everdict},
       git: {ship: $ship, last_commit: $last}, metrics_rows: $metrics, names: $names} | view' \
     || die "couldn't compute the view for '$slug' (kit bug or a hand-edited status file)"

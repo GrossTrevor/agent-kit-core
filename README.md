@@ -49,6 +49,35 @@ tools/      make-release.sh  release-check.sh  sync-core.sh  core-check.sh
             agent-eval.sh  eval/  sizes the kit's text, and runs and compares agent eval sweeps on synthetic tasks
 ```
 
+## Hand-offs between modes
+
+`kit-status` records which mode has a spec: `attended`, `hawthorne` or `moab`. An attended session takes it at its first
+`kit-status set <slug> task <id> start`, and a run takes it at `hawthorne init`. The record stays after a run ends.
+
+The next step follows the record. A step that waits on you (a decision, a blocked task, a review of finished work, a
+merge) stays as it is, except while a run is live.
+
+| who has the spec | what the next step says |
+|---|---|
+| no record, or `attended` | the attended step |
+| a live run | the run, or the campaign and stage, is working on it; nothing to start |
+| a prepared run | `hawthorne start`, or `moab start <campaign>` |
+| a stopped or crashed run | `hawthorne resume <run>`, or `moab resume <campaign>` |
+| a finished run, with work left for an agent | `/hawthorne prep <slug>`, or `/moab checkin <campaign>` |
+| a run that is gone or can't be read | the attended step |
+
+When a different mode takes a spec, it goes through unless one of these holds. A refusal changes nothing and names the
+spec, the task or run, and what to do.
+
+| what refuses a take-over | what clears it |
+|---|---|
+| the owner's run is live | `hawthorne stop`, or `moab stop <campaign>` |
+| a done task's branch isn't in the branch the new mode starts from | `git merge <branch>` there |
+| a task is in progress and a linked worktree holds work for it | merge the work, or `kit-status set <slug> task <id> reset` |
+| the check can't tell (git, a run file or the status file can't be read) | repair what the message names |
+
+The same mode taking a spec again skips this check. `hawthorne init` refuses an unmerged done task in every case.
+
 ## Working on it
 
 `tests/run.sh` runs everything: the contract tests against both mock adapters, and shellcheck when it's on PATH
