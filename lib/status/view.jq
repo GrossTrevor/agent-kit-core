@@ -105,7 +105,8 @@ def auto_done($s):
     elif ($dw | startswith("deployed:")) then (([($s.history // [])[] | select(.what == "deployed" and .stage == $dw[9:]) | .at] | first) // $s.deployed[$dw[9:]].at // null)
     else
       ($dw | phase_rank) as $rp
-      | ([($s.history // [])[] | . as $h | ($h.to // (if $h.what == "deployed" then "deployed" else null end)) as $to
+      # An owner entry's `to` is a mode, not a phase.
+      | ([($s.history // [])[] | select(.what != "owner") | . as $h | ($h.to // (if $h.what == "deployed" then "deployed" else null end)) as $to
           | select($to != null and $to != "closed" and ($to | phase_rank) >= $rp) | $h.at] | first) as $at
       | if $dw == "closed" then (if $s.phase == "closed" then ([($s.history // [])[] | select(.to == "closed") | .at] | first) else null end)
         elif $at == null then null
