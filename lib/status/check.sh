@@ -9,21 +9,6 @@ cnote() { printf 'note      %s: %s\n' "$CHECK_SLUG" "$*"; NOTES=$((NOTES + 1)); 
 now_epoch() { jq -n --arg n "$(now_ts)" '$n | fromdateiso8601'; }
 rank_of() { jq -r -L "$SLIB" 'include "view"; .phase | phase_rank' "$1"; }
 
-# The ship branch a spec's checks read. A Hawthorne stage's branch is ship/<campaign>-sN-<slug>, which no prefix and
-# slug give, so when <prefix><slug> is missing the newest run file naming the slug says which branch it is (B-85).
-# Each file is read alone: one damaged file must not hide the others.
-ship_of() {
-  local slug=$1 f rows="" out
-  if has_branch "$PREFIX$slug"; then echo "$PREFIX$slug"; return; fi
-  while IFS= read -r -d '' f; do
-    out=$(jq -c --arg s "$slug" 'select(type == "object") | (.created // "" | tostring) as $c
-      | .specs[]? | select(type == "object" and .slug == $s and (.ship | type) == "string" and .ship != "") | {c: $c, ship}' < "$f" 2>/dev/null) || continue
-    [[ -n "$out" ]] && rows+=$out$'\n'
-  done < <(find "$MAIN/.agent/hawthorne" -maxdepth 1 -type f -name 'run-*.json' -print0 2>/dev/null)
-  out=$(jq -rs 'sort_by(.c) | last.ship // empty' <<<"$rows" 2>/dev/null) || out=""
-  echo "${out:-$PREFIX$slug}"
-}
-
 # Captured first and then grepped: `git log | grep -q` under pipefail fails when grep exits early (SIGPIPE).
 cwr_on() { [[ "$(ka_get CHECK_WORKSPACE_REPOS)" == on ]]; }
 rhas() { git -C "$1" rev-parse --verify -q "refs/heads/$2" >/dev/null; }  # rhas <repo> <branch>
@@ -168,7 +153,7 @@ check_phase() {
     done <<<"$rs"
   fi
   all_ext=$(jq -r '(.tasks | length) > 0 and (.tasks | all(.eff != "done" or .external))' "$v")
-  (( rank >= 1 )) && ! spec_reqs "$slug" >/dev/null 2>&1 && mismatch "phase is $phase, but neither requirements.md nor bugfix.md is in the checkout, on $PREFIX$slug or on the base branch"
+  (( rank >= 1 )) && ! spec_reqs "$slug" >/dev/null 2>&1 && mismatch "phase is $phase, but neither requirements.md nor bugfix.md is in the checkout, on $(spec_branch "$slug") or on the base branch"
   (( rank >= 2 )) && ! spec_has "$slug" plan.md && [[ "$all_ext" != true ]] && mismatch "phase is $phase, but there's no plan.md"
   if (( rank >= 4 && rank <= 7 && ! ship )); then
     if [[ "$all_ext" == true ]]; then cnote "no $CHECK_SHIP branch; the tasks were all done outside the pipeline"

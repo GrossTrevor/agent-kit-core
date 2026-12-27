@@ -15,12 +15,16 @@ cmd_handoff() {
   [[ -f "$tpl" ]] || die "HANDOFF_TEMPLATE names $tpl, which doesn't exist (see kit-info health)"
   [[ -r "$tpl" ]] || die "HANDOFF_TEMPLATE names $tpl, which can't be read (see kit-info health)"
   store_exists "$slug" || { say_err "no status for '$slug' — run: kit-status init $slug"; exit 1; }
+  # Before the view, so the evidence path follows a branch that only a run file names.
+  ship=$(ship_of "$slug")
+  # shellcheck disable=SC2034  # read by path_of (store.sh)
+  [[ "$ship" == "$PREFIX$slug" ]] || CHECK_BRANCH=$ship
   v=$(view_json "$slug") || exit 2
   title=$(jq -r '.title // ""' <<<"$v" | ho_clean)
   ev=$(jq -r '.evidence.path // ""' <<<"$v")
   if [[ -z "$ev" ]]; then ev=-
   else [[ "$ev" == /* ]] || ev="$MAIN/$ev"; [[ -f "$ev" ]] || ev=-; fi
-  ship="$PREFIX$slug"; unit=$(ka_get REVIEW_UNIT)
+  unit=$(ka_get REVIEW_UNIT)
   if ! kc_multi; then
     git -C "$MAIN" rev-parse --verify -q "refs/heads/$ship" >/dev/null \
       || { say_err "$ship doesn't exist here, so there is nothing to hand off yet"; exit 1; }
