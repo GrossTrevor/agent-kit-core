@@ -94,9 +94,21 @@ starts from `view_json`, so screens, checks and reports can't disagree.
   through `--file`, `--answer-file` and `--reason-file`. Test fixtures hit this too; edit them with the file tools.
 - **Briefs filed later are linted now.** A brief written in a worktree for the lead or the user to file later must
   pass `dec_lint` (`lib/status/decisions.sh`) before the hand-off, or `decision add` refuses it at the user's step.
-  Write the format's labels in full: "If it turns out wrong:", not "If wrong:". While `ship/<slug>` holds the live
-  `decisions.md`, filing happens on that branch in the main checkout, so a lead whose own worktree has it checked
-  out detaches first (`git switch --detach`) to free it.
+  Write the format's labels in full: "If it turns out wrong:", not "If wrong:". While `ship/<slug>` or a stage's branch
+  holds the live `decisions.md`, filing happens on that branch in the main checkout, so a lead whose own worktree has
+  it checked out detaches first (`git switch --detach`) to free it.
+- **The owner record** is `.owner` in the status file: the mode that last took the spec (`attended`, `hawthorne` or
+  `moab`), its ship branch, the time, and for a run its id (plus campaign and stage for `moab`). The first attended
+  `set … task … start` writes it, and so does `hawthorne init`. It never says whether a run is live: `ow_run_state`
+  reads that from the run file on every call.
+- **`lib/owner.sh` is the one place for the take-over check and the run states,** sourced by `bin/kit-status` and
+  `bin/hawthorne`. Its `ow_alive` copies `hw_alive` (`lib/hawthorne/session.sh`): change the two together.
+- **Three helpers in `store.sh` answer which branch holds a spec.** `owner_branch`: the record's branch if it exists,
+  else `<BRANCH_PREFIX><slug>`; it returns 2 when it couldn't tell, and a writer must refuse then. `spec_branch`: the
+  same for reading a spec's files, but from `merged` on a stage's branch no longer counts. `ship_of`: also reads old
+  run files when there is no record, so only `--check` and `handoff` call it (D-4 of core-0-10-0-owner).
+- **`_owner check|claim` is `hawthorne init`'s internal entry** (`cmd_owner`, `write.sh`), not a verb: it isn't in
+  `--help`, and it refuses without the variable that `hw_kit` sets.
 
 ## Hawthorne (`bin/hawthorne` → `lib/hawthorne/`, `hooks/`)
 
