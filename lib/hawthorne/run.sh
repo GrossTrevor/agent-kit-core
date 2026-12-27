@@ -958,7 +958,7 @@ hw_review_path() {
   local l p first="" f; l=$(jq -r '.links.review // empty' "$MAIN/.agent/status/$1.json" 2>/dev/null)
   [[ -n "$l" ]] && { printf '%s\n' "$l"; return; }
   while IFS= read -r p; do
-    p=${p//\{slug\}/$1}; p=${p//\{branch\}/$2}; first=${first:-$p}
+    p=${p//\{slug\}/"$1"}; p=${p//\{branch\}/"$2"}; first=${first:-$p}
     f=$p; [[ "$f" == /* ]] || f="$MAIN/$f"
     [[ -e "$f" ]] && { printf '%s\n' "$p"; return; }
   done < <(ka_get REVIEW_PATHS)

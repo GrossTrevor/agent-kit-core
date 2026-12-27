@@ -155,7 +155,11 @@ ow_wt_work() {
     (( _ow_x <= 1 )) || return 2
     if (( _ow_x == 1 )); then
       _ow_b=$(ow_rebasing "$2") || return 2
-      [[ -n "$_ow_b" ]] || { ow_detached_work "$1" "$2" "$3" "$5"; return; }
+      if [[ -z "$_ow_b" ]]; then
+        ow_detached_work "$1" "$2" "$3" "$5"; _ow_x=$?
+        # "No" speaks for the recorded branch only; after a done or a reset the commits may be for another one (D-8 A).
+        (( _ow_x == 1 )) && [[ "$7" == 1 ]] || return "$_ow_x"
+      fi
     fi
     if [[ "$_ow_b" == "refs/heads/$5" ]]; then
       ow_dirty "$2"
@@ -193,6 +197,45 @@ ow_wt_work() {
   return 1
 }
 
+# A second init by the same mode moves the record to a new run without stopping the old one, so the record alone can't
+# say that nothing is working on the spec.
+ow_other_runs() {  # ow_other_runs <slug> <recorded run or "">: a line per run that may still be working on it; 0 none, 2 some
+  local _ow_h="$MAIN/.agent/hawthorne" _ow_p _ow_n _ow_s _ow_up="" _ow_stop _ow_rc=0
+  local -a _ow_files=()
+  [[ -d "$_ow_h" ]] || return 0
+  while IFS= read -r -d '' _ow_p; do _ow_files+=("$_ow_p"); done < <(
+    find "$_ow_h/" -mindepth 1 -maxdepth 1 -name 'run-*.json' -print0 2>/dev/null; printf 'end %s\0' "$?")
+  _ow_n=${#_ow_files[@]}
+  if (( _ow_n == 0 )) || [[ "${_ow_files[_ow_n - 1]}" != "end 0" ]]; then
+    echo "$1: can't tell whether another run is working on it: the run files under $_ow_h can't be listed"; return 2
+  fi
+  unset '_ow_files[_ow_n - 1]'
+  for _ow_p in "${_ow_files[@]}"; do
+    _ow_n=${_ow_p##*/run-}; _ow_n=${_ow_n%.json}
+    [[ "$_ow_n" != "$2" ]] || continue
+    _ow_s=$(jq -rs --arg s "$1" 'if length == 1 and (.[0] | type) == "object" and (.[0] | has("finished_at"))
+        and ((.[0].specs // []) | type) == "array" then .[0]
+      | if .finished_at == null and (.segment_started != null or (.used_seconds // 0) > 0 or (.restarts // 0) > 0)
+          and any(.specs[]?; type == "object" and .slug == $s)
+        then (.campaign | if type == "object" and (.name | type) == "string" and (.name | test("^[A-Za-z0-9._-]+$"))
+          then "moab stop " + .name else "hawthorne stop" end)
+        else "" end
+      else error("not a run") end' "$_ow_p" 2>/dev/null) || _ow_s="?"
+    [[ -n "$_ow_s" ]] || continue
+    # Asked only for a run that matters: with no supervisor, an old unfinished or damaged file blocks nothing.
+    if [[ -z "$_ow_up" ]]; then ow_alive; _ow_up=$?; fi
+    (( _ow_up != 1 )) || continue
+    _ow_n=${_ow_n//[[:cntrl:]]/?}; _ow_rc=2
+    if [[ "$_ow_s" == "?" ]]; then
+      _ow_stop="Stop it (hawthorne stop), or repair or remove run-$_ow_n.json under $_ow_h"
+      echo "$1: can't tell whether run $_ow_n is working on it: its run file can't be read, and a supervisor may be going. $_ow_stop"
+    else
+      echo "$1: can't tell whether run $_ow_n is still working on it: it began, isn't finished, and a supervisor may be going. Stop it first: $_ow_s"
+    fi
+  done
+  return "$_ow_rc"
+}
+
 # ow_check <slug> <status file> <new mode> <ship> <from> [<campaign>]: a line per reason, and a "note: " line per task in
 # progress with no work to lose. 0 clear, 1 conflict, 2 couldn't tell. Writes nothing.
 ow_check() {
@@ -223,6 +266,8 @@ ow_check() {
         echo "$_ow_slug: can't tell whether run $_ow_run is live: its files under $MAIN/.agent/hawthorne can't be read, or a supervisor is going under another run. Stop that one (hawthorne stop), or repair or remove run-$_ow_run.json there" ;;
     esac
   fi
+
+  ow_other_runs "$_ow_slug" "$_ow_run" || _ow_rc=2
 
   _ow_repos=$(kc_repos "$MAIN") && [[ -n "$_ow_repos" ]] || { echo "$_ow_slug: can't tell what its tasks hold: the repos can't all be listed"; return 2; }
   _ow_lines=$(ow_unmerged "$_ow_slug" "$_ow_json" "$_ow_ship" "$_ow_from" "$_ow_camp"); _ow_x=$?
