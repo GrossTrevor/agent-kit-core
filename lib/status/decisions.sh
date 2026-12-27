@@ -70,11 +70,16 @@ dec_lint() {  # dec_lint <file>; prints each problem
 }
 # The live copy may be on the spec's branch; writing to an older copy here would fork the log.
 dec_write_guard() {
-  local _dg_b _dg_log
+  local _dg_b _dg_log _dg_rc
   [[ "$1" == repo ]] && return 0
   main_is_repo || return 0  # in a workspace the log is one plain file at its root
   owner_branch "$1" >/dev/null || die "can't tell which branch holds the decisions.md of $1, so nothing was written: check $(status_file "$1") and git"
-  ship_elsewhere "$1" || return 0
+  _dg_b=$(dec_older "$1"); _dg_rc=$?
+  (( _dg_rc != 2 )) || die "can't tell which branch holds the decisions.md of $1, so nothing was written: git failed"
+  (( _dg_rc != 0 )) || die "$_dg_b has the live decisions.md, and this checkout is on $(current_branch). Switch first: git switch $_dg_b"
+  ship_elsewhere "$1"; _dg_rc=$?
+  (( _dg_rc != 2 )) || die "can't tell which branch holds the decisions.md of $1, so nothing was written: git failed"
+  (( _dg_rc == 0 )) || return 0
   _dg_b=$(spec_branch "$1")
   # A stage's branch without the log leaves this copy the only one (D-5). ls-tree, unlike cat-file -e, fails apart from
   # finding nothing.
