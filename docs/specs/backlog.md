@@ -2762,3 +2762,92 @@ Found while planning core-0-10-0-owner, by reading the code; not reproduced. Whe
 - **Revisit when:** none
 
 From review r2 of core-0-10-0-context (R2-1, low). CORE-RULES' Status section says never to run `kit-status mark` "unless explicitly asked", without saying by whom; 0.9.1 said "unless the user explicitly asks". A helper told to by its lead could take that as enough, though the line opens by saying these are the user's. The user approved the words (D-4 A). "unless they explicitly ask" is 3 bytes longer and uses the last free bytes under the size limit (B-317).
+
+### B-324: A prepared or stopped run can go on after another mode took its spec
+- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-27
+- **Source:** core-0-10-0-owner review r1, finding 7
+- **Revisit when:** none
+
+From the reviews of core-0-10-0-owner (r1 finding 7, repro H in `.agent/review/ship/repro-s3-t3.sh`). `hawthorne start` and `resume` (`cmd_start` and `cmd_resume`, `lib/hawthorne/session.sh`) don't read the owner record, so a prepared or stopped run can go on after another mode took its spec, and both work on it. Left out of S3 because it changes the run loop, which the night's delegation rules park. A second init of the same spec also leaves the next step naming the prepared run while the first is still live.
+
+### B-325: Nothing resumes a campaign stage whose supervisor died
+- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-27
+- **Source:** core-0-10-0-owner plan.md, Needs attention 4
+- **Revisit when:** none
+
+From core-0-10-0-owner's plan (Needs attention 4). When a stage's supervisor dies, `moab resume` says the stage is still stopping (`lib/moab/stage.sh`), because `mb_sync` skips a run with no `finished_at`, and `hawthorne resume` refuses campaign runs. So nothing resumes it. The bug is in 0.9.1 too. Since S3 the next step names `moab resume` for such a stage (D-6 A), so it now points at a command that refuses.
+
+### B-326: A failed write of current in init leaves records naming a run that is gone
+- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-27
+- **Source:** core-0-10-0-owner review r3
+- **Revisit when:** none
+
+From core-0-10-0-owner's last review (repro K in `.agent/review/ship/repro-s3-t3.sh`). When `hawthorne init` can't write `current`, it fails and removes its run files, but the specs' records already name that run and the previous owner is lost. Any mode can take the spec back. `_owner claim` keeps copies to put back when a record fails; init could ask for the same.
+
+### B-327: Two loose ends in the check for other runs of a spec
+- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-27
+- **Source:** core-0-10-0-owner review r3
+- **Revisit when:** none
+
+From core-0-10-0-owner's last review (repros in `.agent/review/ship/repro-s3-r3.sh`), both in `ow_other_runs` (`lib/owner.sh`):
+- When an old crashed run names the spec and the live supervisor belongs to another spec's run, the refusal says to stop it with `hawthorne stop`, which stops the other run. It could name the current run, or say to wait for it.
+- A run file whose `specs` is null or missing reads as naming no spec. Reading it as damaged would fail closed. Only a hand-edited file has that today.
+
+### B-328: What the take-over check still cannot see
+- **Kind:** limit · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-27
+- **Source:** core-0-10-0-owner D-8 and release-notes.md
+- **Revisit when:** none
+
+From core-0-10-0-owner, known limits of the take-over check (`ow_check`, `lib/owner.sh`):
+- A stale recorded branch with no `done` or `reset` in the task's history still hides work on another branch (D-8 A). Looking everywhere needs an edit to the locked model in `tests/test-owner-conflict-0-10-0.sh`.
+- A task done only by a ticked box in tasks.md counts as in progress there, so its branch isn't checked in an attended take-over. `hawthorne init` still checks it.
+- In a sandbox, the `/dev/null` placeholders in a worktree show as untracked files, so a take-over can refuse when there is nothing to lose.
+
+### B-329: The status check skips the stamp and the evidence file of a stage branch
+- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-27
+- **Source:** core-0-10-0-owner T1 and Out of scope
+- **Revisit when:** none
+
+From core-0-10-0-owner, T1 and requirements.md's Out of scope. Two things `kit-status --check` still does only for a plain branch:
+- `check_verify` (`lib/status/check.sh`) compares the verify stamp only when the checkout is on `<prefix><slug>`, so a stage's branch never gets that check.
+- It looks for a stage's evidence file only under `.agent/evidence/`, not in the spec directory.
+
+### B-330: Let a campaign adopt a half-finished attended branch
+- **Kind:** idea · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-27
+- **Source:** core-0-10-0-owner D-3
+- **Revisit when:** none
+
+From core-0-10-0-owner D-3 A. A campaign can't take over a half-finished attended branch: the branch has to be merged first. INBOX-2 item 4 proposes an `- Adopt:` line in campaign.md. `hawthorne init --from` already does the underlying work, so it is a format change, lint and tests, about one medium task.
+
+### B-331: The morning report suggests the next mode and drafts a stage for leftovers
+- **Kind:** idea · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-27
+- **Source:** core-0-10-0-owner Out of scope
+- **Revisit when:** none
+
+From core-0-10-0-owner's Out of scope (INBOX-2 item 4, part 5). The morning report could say which mode should take the spec next, and draft a stage for what is left over. S3 only made the next step follow the owner.
+
+### B-332: The notifier hang test misses its 10 s limit on a loaded machine
+- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-27
+- **Source:** run 20261227T113947Z
+- **Revisit when:** none
+
+Seen in S3's night, run 20261227T113947Z. `tests/test-hawthorne-notifier-hang-0-6-2.sh` wants the report within 10 s. With `agent-verify fast` and an agent's own tests running side by side it missed that once, and `fast` failed. Alone it passed three times out of three. The test is locked, so a wider limit is the user's edit.
+
+### B-333: Two gaps read in the decision log guard and the review refusal lines
+- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-27
+- **Source:** core-0-10-0-owner T2 and T4
+- **Revisit when:** none
+
+From core-0-10-0-owner's T2 and T4, both by reading, not reproduced:
+- In a workspace `dec_write_guard` returns early, so with a damaged status file `decision add` probably writes the log and only then fails.
+- `cmd_spec`'s lines for a review that doesn't approve print the review path and the ship branch raw, as in 0.9.1, so a control character there could start a line of its own.
