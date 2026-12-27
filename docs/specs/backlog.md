@@ -1063,7 +1063,7 @@ codex 0.172.0's `codex exec` appends piped stdin to the prompt and has no flag t
 
 ### B-126: kit-status --check reads a stage's spec files from ship/<slug> only
 - **Kind:** limit · **Size:** M · **Target:** v0.10.0
-- **Status:** open · **Filed:** 2026-12-15 by lead
+- **Status:** specced core-0-10-0-owner · **Filed:** 2026-12-15 by lead
 - **Source:** core-0-8-1 release review r1
 - **Revisit when:** none
 
@@ -1578,7 +1578,7 @@ The morning report (and the Moab check-in that quotes it) runs its cleanup step 
 
 ### B-179: A campaign stage's spec finishes without a review when the review isn't at the stage-branch path
 - **Kind:** kit-issue · **Size:** ? · **Target:** v0.10.0
-- **Status:** open · **Filed:** 2026-12-18 by lead
+- **Status:** specced core-0-10-0-owner · **Filed:** 2026-12-18 by lead
 - **Versions:** core 0.8.3, web-agent-kit 2026.11.25
 - **Source:** core-0-9-0 S1b journal
 - **Revisit when:** none
@@ -2674,7 +2674,7 @@ agent-eval lists every folder under tools/eval/tasks as a task, hidden ones too.
 
 ### B-313: CORE-RULES says every question parks, the hawthorne skill lets the lead decide some
 - **Kind:** follow-up · **Size:** ? · **Target:** none
-- **Status:** open · **Filed:** 2026-12-26 by lead
+- **Status:** done ad0ef17 · **Filed:** 2026-12-26 by lead
 - **Source:** core-0-10-0-context review r1, R1-1
 - **Revisit when:** none
 
@@ -2682,7 +2682,7 @@ From review r1 of core-0-10-0-context (R1-1, low; Codex found it too). CORE-RULE
 
 ### B-314: The always-loaded rule on kit-status mark lost the word explicitly
 - **Kind:** follow-up · **Size:** ? · **Target:** none
-- **Status:** open · **Filed:** 2026-12-26 by lead
+- **Status:** done ad0ef17 · **Filed:** 2026-12-26 by lead
 - **Source:** core-0-10-0-context review r1, R1-2
 - **Revisit when:** none
 
@@ -2720,3 +2720,45 @@ tests/test-context-size-0-10-0.sh holds the always-loaded text at 10,731 bytes a
 - **Revisit when:** none
 
 Out of scope of core-0-10-0-context (its requirements.md, "Out of scope"): a `--brief` flag for `kit-status`, `kit-status decision list` and `hawthorne report`, so an agent reads less command output (INBOX.md 2, phase 2).
+
+### B-319: Campaigns: adopt a half-finished attended branch
+- **Kind:** idea · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-27
+- **Source:** core-0-10-0-owner D-3
+- **Revisit when:** none
+
+Left out of core-0-10-0-owner by its D-3 A. INBOX-2 item 4 proposes a bullet in campaign.md, `- Adopt: <slug> from ship/<slug>`, that becomes Hawthorne init's `--from`, so a half-finished attended spec can move into a campaign without a merge first. It needs a campaign.md format change, lint and tests, about one medium task.
+
+### B-320: The morning report and check-in suggest the right mode for leftovers
+- **Kind:** idea · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-27
+- **Source:** core-0-10-0-owner, Out of scope
+- **Revisit when:** none
+
+Out of scope of core-0-10-0-owner (INBOX-2 item 4, part 5). The morning report's Next run always suggests another Hawthorne night, even when only attended-only blockers or one or two small tasks are left: it should suggest the attended mode then. And the campaign check-in could draft a stage for a night's leftovers, for the user to approve.
+
+### B-321: kit-status --check misses a stage's committed evidence file
+- **Kind:** kit-issue · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-27
+- **Versions:** core 0.9.1, web-agent-kit 2026.11.25
+- **Source:** core-0-10-0 S2 check-in
+- **Revisit when:** none
+
+Seen at the core-0-10-0 S2 check-in. A stage's evidence was committed as docs/specs/<slug>/evidence.md on its stage branch, but `kit-status --check` and the next step look for it under .agent/evidence/. So S1 and S2 each show the mismatch "the evidence file doesn't exist", and the next step names a file that isn't there. Hawthorne's run file already records the path the lead gave with --evidence: finishing a spec could pass it on as the status file's evidence link, and the check would have to read a linked file from the stage branch.
+
+### B-322: A crashed campaign stage can't be resumed
+- **Kind:** kit-issue · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-27
+- **Versions:** core 0.9.1, web-agent-kit 2026.11.25
+- **Source:** core-0-10-0-owner plan.md
+- **Revisit when:** none
+
+Found while planning core-0-10-0-owner, by reading the code; not reproduced. When a stage's supervisor dies, its run file has no finished_at. mb_sync (lib/moab/stage.sh) skips such a run, so the stage stays "running" and Moab's resume says it is still stopping. Hawthorne's own resume refuses a run that belongs to a campaign, and its stop refuses when no supervisor is alive. That leaves no command that continues a crashed stage. mb_sync could read an unfinished run with a dead supervisor as stopped, the rule core-0-10-0-owner D-6 A gives lib/owner.sh.
+
+### B-323: The always-loaded rule on kit-status mark doesn't say who asks
+- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-27
+- **Source:** core-0-10-0-context review r2, R2-1
+- **Revisit when:** none
+
+From review r2 of core-0-10-0-context (R2-1, low). CORE-RULES' Status section says never to run `kit-status mark` "unless explicitly asked", without saying by whom; 0.9.1 said "unless the user explicitly asks". A helper told to by its lead could take that as enough, though the line opens by saying these are the user's. The user approved the words (D-4 A). "unless they explicitly ask" is 3 bytes longer and uses the last free bytes under the size limit (B-317).
