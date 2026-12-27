@@ -91,7 +91,7 @@ store_update() {
     || die "couldn't update the status for '$slug'; nothing was changed"
   store_write "$slug" "$out"
 }
-spec_exists_anywhere() { [[ -d "$MAIN/$SPECS_DIR/$1" ]] || git -C "$MAIN" cat-file -e "$PREFIX$1:$SPECS_DIR/$1" 2>/dev/null; }
+spec_exists_anywhere() { [[ -d "$MAIN/$SPECS_DIR/$1" ]] || git -C "$MAIN" cat-file -e "$(spec_branch "$1"):$SPECS_DIR/$1" 2>/dev/null; }
 
 # ---- Spec files: the checkout's branch may not be the one holding the spec -----------------------
 # In a workspace the specs sit at its root, outside any repo, so there's only the copy on disk; a spec's branch
@@ -104,18 +104,72 @@ has_branch() {
   return 1
 }
 current_branch() { if main_is_repo; then git -C "$MAIN" symbolic-ref --short -q HEAD || echo DETACHED; else echo workspace; fi; }
-ship_elsewhere() {  # <prefix><slug> holds work this checkout doesn't have
-  local b="$PREFIX$1"
+# The branch that holds a spec: its owner's ship branch while that exists, else <prefix><slug>. Returns 2, having printed
+# that fallback, when the record or git can't be read: a reader may go on with it, a writer must not. Cached in a file,
+# not a variable, because view_json asks from subshells.
+owner_branch() {
+  local _ob_f="$CTX/owner-branch-$1" _ob_s _ob_refs _ob_b="" _ob_rc=0
+  if [[ -f "$_ob_f" ]]; then
+    { read -r _ob_rc; read -r _ob_b; } < "$_ob_f"
+  else
+    _ob_s=$(status_file "$1")
+    if [[ -f "$_ob_s" ]]; then
+      # Slurped, because jq succeeds on an empty file, which would read as "no record".
+      _ob_b=$(jq -rs 'if length == 1 and (.[0] | type) == "object" then .[0].owner
+          | if . == null then empty else .branch | if type == "string" then . else error("branch") end end
+        else error("not a status file") end' "$_ob_s" 2>/dev/null) || { _ob_b=""; _ob_rc=2; }
+    fi
+    if [[ -n "$_ob_b" ]]; then
+      if main_is_repo; then
+        # for-each-ref rather than rev-parse: a git that fails must not look like a branch that is gone.
+        if _ob_refs=$(git -C "$MAIN" for-each-ref --format='%(refname)' "refs/heads/$_ob_b" 2>/dev/null); then
+          [[ $'\n'"$_ob_refs"$'\n' == *$'\n'"refs/heads/$_ob_b"$'\n'* ]] || _ob_b=""
+        else _ob_b=""; _ob_rc=2; fi
+      else has_branch "$_ob_b" || _ob_b=""; fi
+    fi
+    _ob_b=${_ob_b:-$PREFIX$1}
+    printf '%s\n' "$_ob_rc" "$_ob_b" > "$_ob_f"
+  fi
+  printf '%s\n' "$_ob_b"
+  return "$_ob_rc"
+}
+# For the spec's files: a squash-merged stage branch that lingers isn't in HEAD, so from merged on it no longer counts.
+spec_branch() {
+  local _sb_b; _sb_b=$(owner_branch "$1")
+  if [[ "$_sb_b" != "$PREFIX$1" ]] && jq -e '.phase | IN("merged", "deployed", "closed")' "$(status_file "$1")" >/dev/null 2>&1; then
+    _sb_b="$PREFIX$1"
+  fi
+  printf '%s\n' "$_sb_b"
+}
+# The ship branch --check and handoff read. A spec with no record may still have a run file from an older version: when
+# <prefix><slug> is missing, the newest one naming the slug says which branch it is (B-85, D-4).
+# Each file is read alone: one damaged file must not hide the others.
+ship_of() {
+  local slug=$1 f rows="" out
+  out=$(owner_branch "$slug")
+  if [[ "$out" != "$PREFIX$slug" ]] || has_branch "$out"; then echo "$out"; return; fi
+  while IFS= read -r -d '' f; do
+    out=$(jq -c --arg s "$slug" 'select(type == "object") | (.created // "" | tostring) as $c
+      | .specs[]? | select(type == "object" and .slug == $s and (.ship | type) == "string" and .ship != "") | {c: $c, ship}' < "$f" 2>/dev/null) || continue
+    [[ -n "$out" ]] && rows+=$out$'\n'
+  done < <(find "$MAIN/.agent/hawthorne" -maxdepth 1 -type f -name 'run-*.json' -print0 2>/dev/null)
+  out=$(jq -rs 'sort_by(.c) | last.ship // empty' <<<"$rows" 2>/dev/null) || out=""
+  echo "${out:-$PREFIX$slug}"
+}
+ship_elsewhere() {  # the spec's branch holds work this checkout doesn't have
+  local b
   main_is_repo || return 1
+  b=$(spec_branch "$1")
   has_branch "$b" && [[ "$(current_branch)" != "$b" ]] && ! git -C "$MAIN" merge-base --is-ancestor "$b" HEAD 2>/dev/null
 }
 spec_cat() {  # spec_cat <slug> <file>: the live copy of a spec file, wherever it is
-  local rel="$SPECS_DIR/$1/$2" ref base
-  if ship_elsewhere "$1" && git -C "$MAIN" cat-file -e "$PREFIX$1:$rel" 2>/dev/null; then git -C "$MAIN" show "$PREFIX$1:$rel"; return; fi
+  local rel="$SPECS_DIR/$1/$2" ref base b
+  b=$(spec_branch "$1")
+  if ship_elsewhere "$1" && git -C "$MAIN" cat-file -e "$b:$rel" 2>/dev/null; then git -C "$MAIN" show "$b:$rel"; return; fi
   if [[ -f "$MAIN/$rel" ]]; then cat "$MAIN/$rel"; return; fi
   main_is_repo || return 1
   base=$(base_ref "$MAIN")
-  for ref in "$PREFIX$1" ${base:+"$base"}; do
+  for ref in "$b" ${base:+"$base"}; do
     git -C "$MAIN" cat-file -e "$ref:$rel" 2>/dev/null && { git -C "$MAIN" show "$ref:$rel"; return; }
   done
   return 1
@@ -127,8 +181,9 @@ spec_reqs() {  # spec_reqs <slug>: the requirements, or for a bugfix spec its bu
 
 # Where the reviewer and verifier write: REVIEW_PATHS and EVIDENCE_PATHS, {slug} and {branch} filled in. A kit whose
 # verifier may write somewhere its docs don't name lists both; the first that exists wins, and --check notes it.
-# --check sets CHECK_BRANCH to a run's stage branch (B-85), so its {branch} paths follow the branch it reads.
-path_of() { local p=$1; p=${p//\{slug\}/$2}; p=${p//\{branch\}/${3:-${CHECK_BRANCH:-$PREFIX$2}}}; echo "$p"; }
+# {branch} is the owner's at any phase: a merged stage's review stays where it was written. --check and handoff set
+# CHECK_BRANCH when only a run file names a stage's branch (B-85).
+path_of() { local p=$1; p=${p//\{slug\}/$2}; p=${p//\{branch\}/${3:-${CHECK_BRANCH:-$(owner_branch "$2")}}}; echo "$p"; }
 review_path() {
   local l p; l=$(jq -r '.links.review // empty' "$(status_file "$1")" 2>/dev/null)
   [[ -n "$l" ]] && { echo "$l"; return; }
@@ -168,13 +223,14 @@ bl_map_file() {  # prints a file holding {"B-<n>": {status}}; a file, because vi
   echo "$bl_f"
 }
 view_json() {  # view_json <slug> → the computed view
-  local slug=$1 st="$CTX/st-$1.json" rv ev rverdict="" rconf=0 everdict="" last ship=false f
+  local slug=$1 st="$CTX/st-$1.json" rv ev rverdict="" rconf=0 everdict="" sb last ship=false f
   store_load "$slug" > "$st"
   rv=$(review_path "$slug"); ev=$(evidence_path "$slug")
   if [[ -f "$MAIN/$rv" ]]; then rverdict=$(head -n1 "$MAIN/$rv"); rconf=$(grep -c '^- \[confirmed\]' "$MAIN/$rv"); fi
   [[ -f "$MAIN/$ev" ]] && everdict=$(head -n1 "$MAIN/$ev")
-  has_branch "$PREFIX$slug" && ship=true
-  last=0; [[ $ship == true ]] && last=$(last_commit_on "$PREFIX$slug")
+  sb=$(spec_branch "$slug")
+  has_branch "$sb" && ship=true
+  last=0; [[ $ship == true ]] && last=$(last_commit_on "$sb")
   dec_json "$slug" > "$CTX/dec-$slug.json"
   { spec_cat "$slug" tasks.md 2>/dev/null || true; } | boxes_json > "$CTX/box-$slug.json"
   local files='{}'
