@@ -59,14 +59,10 @@ with its brief. Commits stay local, and every other rule stands. The lead's rule
 The user approves, starts and resumes; agents never do. Quote `moab status`. The rest is in the `moab` skill.
 
 ## Status
-`kit-status` computes where a spec stands from `.agent/status/<slug>.json`, files and git; quote it, and
-never report status from memory. `kit-status --check` lists where the status file and reality disagree.
-- Lifecycle skills, the planner, the verifier and the lead update it with `kit-status init|sync|set`, never
-  by editing the JSON. Agents in a worktree don't; they report to the lead.
-- PRs, merges and deploys are the user's: `kit-status mark <slug> pr-open|merged|closed`, `deployed <stage>`.
-  Give the user the command as a step (Copy-ready steps). Never run `mark` unless the user explicitly asks.
-- Every hand-off opens with `kit-status <slug> --line`.
-- Forecasts are estimates, labelled with what they're based on. With too little history, say that.
+`kit-status` computes where a spec stands; quote it, never report status from memory. `--check` lists mismatches.
+- Skills and the lead update it with `kit-status init|sync|set`, never by hand. Worktree agents report to the lead.
+- PRs, merges and deploys are the user's: give `kit-status mark …` as a step (Copy-ready steps), and never run it unless they ask.
+- Every hand-off opens with `kit-status <slug> --line`. Forecasts are estimates: say what they're based on, or that history is too short.
 
 ## Background work
 - Wait for a notification instead of polling anything that notifies you (a finished background task or subagent).
