@@ -279,6 +279,14 @@ cmd_dec_show() {
   [[ -n "$out" ]] || die "no $id in $(dec_rel "$log")"
   printf '%s\n' "$out"
 }
+# Captured first: kit-info render prints line by line, so a failed render has already printed part of the format.
+cmd_dec_template() {
+  local _dt_tpl="$CORE_HOME/templates/decision-brief.md" _dt_out
+  (( $# == 0 )) || die "usage: kit-status decision template"
+  [[ -f "$_dt_tpl" && -r "$_dt_tpl" ]] || die "no readable template: $_dt_tpl"
+  _dt_out=$("$CORE_HOME/bin/kit-info" render "$_dt_tpl") || exit 2
+  printf '%s\n' "$_dt_out"
+}
 cmd_decision() {
   local sub=${1:-}; shift || true
   case "$sub" in
@@ -286,6 +294,7 @@ cmd_decision() {
     answer) cmd_dec_answer "$@" ;;
     list) cmd_dec_list "$@" ;;
     show) cmd_dec_show "$@" ;;
-    *) die "usage: kit-status decision add|answer|list|show ..." ;;
+    template) cmd_dec_template "$@" ;;
+    *) die "usage: kit-status decision add|answer|list|show|template ..." ;;
   esac
 }

@@ -2671,3 +2671,52 @@ From the review of ship/core-0-10-0-measure-d6 (approve, 6965a0a). The grader re
 - **Revisit when:** none
 
 agent-eval lists every folder under tools/eval/tasks as a task, hidden ones too. Claude Code leaves an empty .claude folder in a directory its shell works in, and `list` and `run` then stop with "task .claude: task.json is missing or not a valid task". Skip names that start with a dot (tools/agent-eval.sh, the find at line 36).
+
+### B-313: CORE-RULES says every question parks, the hawthorne skill lets the lead decide some
+- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-26 by lead
+- **Source:** core-0-10-0-context review r1, R1-1
+- **Revisit when:** none
+
+From review r1 of core-0-10-0-context (R1-1, low; Codex found it too). CORE-RULES' "Unattended runs" says any question parks the task, while the `hawthorne` skill has the lead decide a question inside the run's delegation rules, as 0.9.1's text did. The new text follows the spec's R9 and errs on the safe side: a needless park. It is the user's approved text, so the night didn't change it. A wording that fits, at exactly 10,731 bytes, with the eight test files that read this text green: "nobody can answer, so never ask or wait: an undecided question or a blocked command parks the task". The script that tried it is .agent/review/ship/repro-s2-r1-reword.sh.
+
+### B-314: The always-loaded rule on kit-status mark lost the word explicitly
+- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-26 by lead
+- **Source:** core-0-10-0-context review r1, R1-2
+- **Revisit when:** none
+
+From review r1 of core-0-10-0-context (R1-2, low). CORE-RULES' Status section now says never to run `kit-status mark` "unless they ask"; 0.9.1 said "unless the user explicitly asks". `skills/status/SKILL.md` still says "explicitly", but the Status section doesn't point there, so R10 isn't met to the letter. Putting the word back needs about 8 bytes cut elsewhere, or the user accepts the shorter wording.
+
+### B-315: CORE-RULES names decision list as the first check even where the kit is off
+- **Kind:** limit · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-26 by lead
+- **Source:** core-0-10-0-context review r1, R1-3
+- **Revisit when:** none
+
+From review r1 of core-0-10-0-context (R1-3, low). CORE-RULES loads in every repo, and now says to check `kit-status decision list <log>` first with no condition; 0.9.1 limited the log to repos with the enable marker. Where the kit isn't on, the command exits 2 and says so. The printed format still has the condition. The spec's R7 asks for this text.
+
+### B-316: kit-info render exits 0 when an adapter value names an unknown key
+- **Kind:** kit-issue · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-26 by lead
+- **Versions:** core 0.9.1, web-agent-kit 2026.11.25
+- **Source:** core-0-10-0-context review r1, R1-4
+- **Revisit when:** none
+
+From review r1 of core-0-10-0-context (R1-4, low; it needs a broken adapter). When an adapter value itself names an unknown key, `kit-info render` prints the line with a hole and exits 0, with only a message on stderr, so `kit-status decision template` and rendered rules and skills can carry an empty value. The cause was there before: cmd_render in bin/kit-info ignores render_value's failure in two places. Fix: stop when render_value fails. The installer renders through it too, so the fix needs its own review. Repro: .agent/review/ship/repro-s2-r1-probes.sh, part B.
+
+### B-317: Three bytes are left under the always-loaded size test
+- **Kind:** limit · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-26 by lead
+- **Source:** core-0-10-0-context review r1
+- **Revisit when:** none
+
+tests/test-context-size-0-10-0.sh holds the always-loaded text at 10,731 bytes and it is 10,728. Any rule or description added later needs a cut of the same size, or an edit of LIMIT in that locked test, which is the user's.
+
+### B-318: Shorter output for agents: a brief flag on kit-status and hawthorne report
+- **Kind:** idea · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-26 by lead
+- **Source:** core-0-10-0-context requirements.md, Out of scope
+- **Revisit when:** none
+
+Out of scope of core-0-10-0-context (its requirements.md, "Out of scope"): a `--brief` flag for `kit-status`, `kit-status decision list` and `hawthorne report`, so an agent reads less command output (INBOX.md 2, phase 2).

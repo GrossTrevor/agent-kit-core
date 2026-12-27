@@ -31,6 +31,7 @@
 #                                       (--answer-file <f> | --answer <text>) [--at <date>]
 #   kit-status decision list <log>|--all [--open] [--review] [--json]   earliest-blocking first
 #   kit-status decision show <log> D-<n>
+#   kit-status decision template        print the brief format and how to file one; works where the kit isn't on
 # Backlog: work found but not done, in <specs dir>/backlog.md (readers anywhere; writers in the main checkout only):
 #   kit-status backlog add --kind follow-up|idea|kit-issue|limit --title <text> (--text <text> | --text-file <f>)
 #                          [--source <text>] [--target <milestone>] [--size S|M|L|?] [--revisit <text>] [--by <who>]
@@ -60,8 +61,13 @@ for m in store write decisions backlog render check report campaign handoff; do
 done
 
 case "${1:-}" in
-  -h|--help|help) sed -n '2,44p' "$0"; exit 0 ;;
+  -h|--help|help) sed -n '2,45p' "$0"; exit 0 ;;
 esac
+
+# Ahead of the trust check and status_env: the format has to print where the kit isn't enabled too.
+if [[ "${1:-}" == decision && "${2:-}" == template ]]; then
+  ka_load; shift 2; cmd_dec_template "$@"; exit
+fi
 
 # The SessionStart line stays silent wherever the kit isn't on: outside git, or in a repo not enabled.
 quiet=0

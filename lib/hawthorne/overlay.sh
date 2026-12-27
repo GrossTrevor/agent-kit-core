@@ -137,6 +137,7 @@ hw_core_git_rules() {
     'kit-status set *' 'kit-status set x phase review' 'status upkeep' \
     'kit-status sync *' 'kit-status sync x' 'status upkeep' \
     'kit-status init *' 'kit-status init x' 'status upkeep' \
+    'kit-status decision template' 'kit-status decision template' 'the brief format' \
     'kit-status decision add *' 'kit-status decision add x --file f' 'file a question' \
     'kit-status decision list *' 'kit-status decision list x' 'check past decisions' \
     'kit-status decision show *' 'kit-status decision show x D-1' 'read a decision' \
