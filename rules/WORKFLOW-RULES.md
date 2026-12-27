@@ -1,14 +1,12 @@
 # Workflow rules for coding agents in a {{KIT_NAME}} repo
 
-Applies to every coding agent in every repo; only the Definition of done below is limited to a repo with {{ENABLE_MARKER}}. Project facts live in the repo's AGENTS.md
-(and any review notes and rule files it points to). When they conflict with this file, they win on facts and this
-file wins on safety. Truthfulness, decision briefs, unattended runs and status are in CORE-RULES.md, installed next
-to this file and loaded with it. Both apply; this file names the commands.
+For every coding agent in every repo; only the Definition of done below is limited to a repo with {{ENABLE_MARKER}}. The repo's AGENTS.md, and the files it points to, win
+on facts, this file on safety. It loads with CORE-RULES.md; both apply.
 
 ## Definition of done
 In a repo with {{ENABLE_MARKER}}, `{{VERIFY_CMD}}` is the only definition of done:
-- `{{VERIFY_CMD}} {{VERIFY_FAST_MODE}}`: the quick checks on the packages your change affects (changed packages AND everything that depends on them). Run it often.
-- `{{VERIFY_CMD}} {{VERIFY_FULL_MODE}}`: the fast checks plus the slower ones, and the scanners on what your branch adds (static rules, secrets, committed env files).
+- `{{VERIFY_CMD}} {{VERIFY_FAST_MODE}}`: quick checks on what you changed and everything that depends on it. Run it often.
+- `{{VERIFY_CMD}} {{VERIFY_FULL_MODE}}`: those, the slower checks, and the scanners on what your branch adds (static rules, secrets, committed env files).
 {{?CLIENT_EXPOSED_PREFIXES}}  Under `{{VERIFY_CMD}} {{VERIFY_FULL_MODE}}`, a secret-looking name after a client-exposed prefix ({{CLIENT_EXPOSED_PREFIXES}}) is flagged.
 {{?RISK_REPORT_CMD}}- `{{RISK_REPORT_CMD}}`: change report: affected packages, risk paths, dependency changes, deleted tests. Put its "Needs attention" items first in hand-offs, right after the opening status line.
 {{!RISK_REPORT_CMD}}- This kit has no change report. Say what your change touches in the hand-off, and name any risky path (migrations, auth, API, config, CI, deploy).
