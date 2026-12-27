@@ -58,3 +58,22 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
 **Recommendation:** A, because it keeps the approved spec and has worked before. Confidence: high.
   What would change it: no time before prep. If it turns out wrong: revert T2 and the edit together.
 **Timeline impact:** A: none. B: none, about 40 minutes less work. C: one night.
+
+### D-4: Do two sentences of the shortened rules get their lost meaning back before the sweep?  [blocks: the S2 after-sweep, S2 merge]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-12-27 by moab-checkin · **Decided:** 2026-12-27
+**Answer (user):** A: fix both sentences now, in one commit on the stage branch, with a review and a full verify before the sweep. By the user.
+**Unblocked:** the S2 after-sweep, S2 merge
+**Why it matters now:** the sweep must measure the text that ships. A wording change made after it means another sweep, or shipping text nobody measured.
+**Context:**
+- CORE-RULES.md now says "a question ... parks the task", but the `hawthorne` skill lets the lead decide one inside the delegation rules (review r1 R1-1, B-313; Codex found it too).
+- `kit-status mark` is now never run "unless they ask"; 0.9.1 said "explicitly" (R1-2, B-314).
+- Both texts are the ones you approved, so the night left them.
+- Tried on a scratch copy of the stage branch: "An undecided question or a blocked command parks the task" and "never run it unless explicitly asked", paid for with punctuation. The size stays 10,728 of 10,731 bytes, and the ten rules test files I ran pass. No locked edit is needed.
+
+**Options:**
+  A. Fix both now, in one commit on the stage branch, then sweep. Costs a short review of that commit and a new full verify. Reverting one of the two sections later may need a small conflict resolved.
+  B. Keep the text as it is. Leads may park a question they were allowed to decide, and B-313 and B-314 stay open.
+
+**Recommendation:** A, because it costs no bytes and removes a contradiction every night's lead reads. Confidence: high.
+  What would change it: a full verify that fails on the new wording. If it turns out wrong: the sweep shows it, and one commit is reverted.
+**Timeline impact:** A: under an hour before the sweep. B: none.
