@@ -60,7 +60,7 @@ Line numbers are this branch's. "Format" is `templates/decision-brief.md`, which
 | | keep existing open-question lists, by D-id | Format:31-32 |
 | | agents in a worktree can't write the log, and where their brief goes | Format:33-34 |
 | CORE, Unattended runs | started by `hawthorne start` after the user approves the overlay | H:57-71 |
-| | inside the delegation rules, take the recommended option with `hawthorne decide`, otherwise park | H:178-198 |
+| | inside the delegation rules, take the recommended option with `hawthorne decide`, otherwise park | H:178-198 (CORE:52 now says only "parks": see Known limits, R1-1) |
 | | the question tool is off in a run | H:84 |
 | | never push, open a PR or deploy; never loosen a test | H:91, H:94-95; `rules/WORKFLOW-RULES.md`:19 and :24; CORE:8-9 |
 | CORE, Campaigns | one stage a night, a check-in every morning, planned in `campaign.md` | M:14-16, M:29 |
@@ -125,6 +125,16 @@ The user's other locked edit, the render sums for the descriptions, is already o
 - Dropping one change after the sweep needs an edit to a locked test (see above).
 - `kit-status` on PATH is the installed release until the user installs the new one, so until then the command runs by
   path (`bash bin/kit-status decision template`).
+
+From review r1, all low, and left as they are because the first two change text the user approved:
+- "Unattended runs" says any question parks the task, while the `hawthorne` skill has the lead decide one inside the
+  delegation rules. It errs on the safe side (R1-1, B-313, with a wording that fits).
+- `mark` lost the word "explicitly", and the place that still has it isn't one the Status section points at (R1-2, B-314).
+- `kit-status decision list` is now named as the first check in every repo. Where the kit isn't on, it exits 2 and says
+  so (R1-3, B-315).
+- When an adapter value names an unknown key, `kit-info render` leaves a hole and exits 0, and so does the printed format.
+  This is older than the stage (R1-4, B-316).
+- 3 bytes are left under the size test's limit, so a later rule needs a cut of the same size (B-317).
 
 ## Still to come (R15)
 
