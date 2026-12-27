@@ -147,7 +147,10 @@ spec_branch() {
 ship_of() {
   local slug=$1 f rows="" out
   out=$(owner_branch "$slug")
-  if [[ "$out" != "$PREFIX$slug" ]] || has_branch "$out"; then echo "$out"; return; fi
+  f=$(status_file "$slug")
+  if [[ "$out" != "$PREFIX$slug" ]] || has_branch "$out" || { [[ -f "$f" ]] && ! jq -e '.owner == null' "$f" >/dev/null 2>&1; }; then
+    echo "$out"; return
+  fi
   while IFS= read -r -d '' f; do
     out=$(jq -c --arg s "$slug" 'select(type == "object") | (.created // "" | tostring) as $c
       | .specs[]? | select(type == "object" and .slug == $s and (.ship | type) == "string" and .ship != "") | {c: $c, ship}' < "$f" 2>/dev/null) || continue
@@ -156,14 +159,30 @@ ship_of() {
   out=$(jq -rs 'sort_by(.c) | last.ship // empty' <<<"$rows" 2>/dev/null) || out=""
   echo "${out:-$PREFIX$slug}"
 }
-ship_elsewhere() {  # the spec's branch holds work this checkout doesn't have
-  local b
+branch_elsewhere() {  # branch_elsewhere <branch>: 0 it holds work this checkout doesn't have, 1 it doesn't, 2 git failed
+  ow_has_ref "$MAIN" "$1" || return
+  [[ "$(current_branch)" != "$1" ]] && ! git -C "$MAIN" merge-base --is-ancestor "$1" HEAD 2>/dev/null
+}
+ship_elsewhere() {  # the spec's branch holds work this checkout doesn't have; 2 git failed
   main_is_repo || return 1
-  b=$(spec_branch "$1")
-  has_branch "$b" && [[ "$(current_branch)" != "$b" ]] && ! git -C "$MAIN" merge-base --is-ancestor "$b" HEAD 2>/dev/null
+  branch_elsewhere "$(spec_branch "$1")"
+}
+# A mode may take a spec on a branch without its log while <prefix><slug> still holds the unmerged one: that one is live.
+dec_older() {  # dec_older <slug>: 0 and that branch, 1 there is none, 2 git failed
+  local _do_old=$PREFIX$1 _do_b _do_o _do_rel="$SPECS_DIR/$1/decisions.md"
+  main_is_repo || return 1
+  _do_b=$(spec_branch "$1")
+  [[ "$_do_b" != "$_do_old" ]] || return 1
+  _do_o=$(git -C "$MAIN" ls-tree --name-only "refs/heads/$_do_b" -- "$_do_rel") || return 2
+  [[ -z "$_do_o" ]] || return 1
+  branch_elsewhere "$_do_old" || return
+  _do_o=$(git -C "$MAIN" ls-tree --name-only "refs/heads/$_do_old" -- "$_do_rel") || return 2
+  [[ -n "$_do_o" ]] || return 1
+  printf '%s\n' "$_do_old"
 }
 spec_cat() {  # spec_cat <slug> <file>: the live copy of a spec file, wherever it is
   local rel="$SPECS_DIR/$1/$2" ref base b
+  if [[ "$2" == decisions.md ]] && ref=$(dec_older "$1" 2>/dev/null); then git -C "$MAIN" show "$ref:$rel"; return; fi
   b=$(spec_branch "$1")
   if ship_elsewhere "$1" && git -C "$MAIN" cat-file -e "$b:$rel" 2>/dev/null; then git -C "$MAIN" show "$b:$rel"; return; fi
   if [[ -f "$MAIN/$rel" ]]; then cat "$MAIN/$rel"; return; fi
@@ -183,7 +202,7 @@ spec_reqs() {  # spec_reqs <slug>: the requirements, or for a bugfix spec its bu
 # verifier may write somewhere its docs don't name lists both; the first that exists wins, and --check notes it.
 # {branch} is the owner's at any phase: a merged stage's review stays where it was written. --check and handoff set
 # CHECK_BRANCH when only a run file names a stage's branch (B-85).
-path_of() { local p=$1; p=${p//\{slug\}/$2}; p=${p//\{branch\}/${3:-${CHECK_BRANCH:-$(owner_branch "$2")}}}; echo "$p"; }
+path_of() { local p=$1; p=${p//\{slug\}/"$2"}; p=${p//\{branch\}/"${3:-${CHECK_BRANCH:-$(owner_branch "$2")}}"}; echo "$p"; }
 review_path() {
   local l p; l=$(jq -r '.links.review // empty' "$(status_file "$1")" 2>/dev/null)
   [[ -n "$l" ]] && { echo "$l"; return; }

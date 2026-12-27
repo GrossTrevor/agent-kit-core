@@ -512,11 +512,13 @@ A branch squash-merged or rebased into the start counts as merged, unless the co
             finished: false, verify_line: null, evidence: null, level: null, change_report: null, partial: false}]' <<<"$specs")
   done
 
-  # Every spec at once, before anything is written. A failed jq leaves too few arguments, which `_owner` refuses.
+  # Every spec at once, before anything is written.
   local mode=hawthorne camp="" stage="" owned line
   local -a claims=()
   if [[ "$campaign" != null ]]; then mode=moab; camp=$(jq -r .name <<<"$campaign"); stage=$(jq -r .stage <<<"$campaign"); fi
   mapfile -t claims < <(jq -r '.[] | .slug, .ship, (.from // "")' <<<"$specs")
+  # mapfile hides jq's status, and a list cut at a whole spec would leave the others unclaimed.
+  (( ${#claims[@]} == 3 * ${#slugs[@]} )) || die "couldn't list this run's specs, so nothing was written"
   owned=$(hw_kit _owner check "$mode" "" "$camp" "$stage" "${claims[@]}") \
     || die "this run can't take its specs, so nothing was written:"$'\n'"$owned"
 
@@ -533,7 +535,8 @@ A branch squash-merged or rebased into the start counts as merged, unless the co
   # `current` moves only after the claim: moved first, a run that has one of these specs would read as stopped to the claim's own check.
   owned=$(hw_kit _owner claim "$mode" "$RUN" "$camp" "$stage" "${claims[@]}" 2>&1) \
     || { rm -f "$RUN_JSON" "$RUN_MD"; die "couldn't record this run as its specs' owner, so there is no run:"$'\n'"$owned"; }
-  printf '%s\n' "$RUN" > "$HW_DIR/current"
+  # Without `current` no command finds this run, though its specs' records name it; any mode can take them back.
+  printf '%s\n' "$RUN" > "$HW_DIR/current" || { rm -f "$RUN_JSON" "$RUN_MD"; die "couldn't write $HW_DIR/current, so there is no run"; }
   hw_render
   # Only the notes: the rest of init's stdout is compared byte for byte.
   while IFS= read -r line; do [[ "$line" != "note: "* ]] || say "$line"; done <<<"$owned"

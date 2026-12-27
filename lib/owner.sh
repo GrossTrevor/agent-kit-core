@@ -100,33 +100,86 @@ ow_unmerged() {
   return "$_ow_rc"
 }
 
+# A rebase detaches HEAD, and only git's state files still name the branch.
+ow_rebasing() {  # ow_rebasing <worktree>: prints the ref of the branch it is rebasing, if any; 2 couldn't tell
+  local _ow_g _ow_f _ow_n=""
+  _ow_g=$(git -C "$1" rev-parse --absolute-git-dir 2>/dev/null) || return 2
+  for _ow_f in "$_ow_g/rebase-merge/head-name" "$_ow_g/rebase-apply/head-name"; do
+    [[ -e "$_ow_f" ]] || continue
+    _ow_n=$(cat "$_ow_f" 2>/dev/null) || return 2
+  done
+  [[ "$_ow_n" != refs/heads/* ]] || printf '%s\n' "$_ow_n"
+}
+ow_dirty() {  # ow_dirty <worktree>: 0 it has changes, 1 it is clean, 2 git failed
+  local _ow_o
+  # The check must write nothing, and a user's status.showUntrackedFiles=no would hide new files.
+  _ow_o=$(git --no-optional-locks -C "$1" status --porcelain --untracked-files=normal 2>/dev/null) || return 2
+  [[ -n "$_ow_o" ]]
+}
+# A detached HEAD that no rebase explains is the task's only when it sits on the recorded branch's unmerged line. With
+# changes in it, nothing says whose they are.
+ow_detached_work() {  # ow_detached_work <repo> <worktree> <start> <recorded branch>: as ow_wt_work
+  local _ow_x _ow_base _ow_h _ow_b="refs/heads/$4"
+  ow_dirty "$2"; _ow_x=$?
+  case "$_ow_x" in 0) return 3 ;; 2) return 2 ;; esac
+  ow_has_ref "$1" "$4"; _ow_x=$?
+  (( _ow_x == 0 )) || return "$_ow_x"
+  _ow_base=$(base_ref "$1" "$MAIN"); [[ -n "$_ow_base" ]] || return 2
+  _ow_h=$(git -C "$2" rev-parse --verify -q HEAD 2>/dev/null) || return 2
+  git_holds "$1" "$3" "$_ow_b" && return 1
+  git_holds "$1" "$_ow_base" "$_ow_b" && return 1
+  git_holds "$1" "$3" "$_ow_h" && return 1
+  git_holds "$1" "$_ow_base" "$_ow_h" && return 1
+  git -C "$1" merge-base --is-ancestor "$_ow_b" "$_ow_h" 2>/dev/null; _ow_x=$?
+  (( _ow_x != 0 )) || return 0
+  (( _ow_x == 1 )) || return 2
+  git -C "$1" merge-base --is-ancestor "$_ow_h" "$_ow_b" 2>/dev/null; _ow_x=$?
+  (( _ow_x <= 1 )) || return 2
+  return "$_ow_x"
+}
+
 # ow_wt_work <repo> <worktree> <start> <task> <recorded branch or ""> <task started, epoch>: 0 the worktree holds work for
-# the task that isn't in <start>, 1 it doesn't, 2 couldn't tell.
+# the task that isn't in <start>, 1 it doesn't, 2 couldn't tell, 3 a detached HEAD with changes it can't place.
 ow_wt_work() {
-  local _ow_b _ow_x _ow_o _ow_base _ow_t _ow_s
+  local _ow_b _ow_x _ow_o _ow_base _ow_t _ow_s _ow_tip _ow_rev
+  local -a _ow_revs=(HEAD)
   if [[ -n "$5" ]]; then
     _ow_b=$(git -C "$2" symbolic-ref -q HEAD 2>/dev/null); _ow_x=$?
     (( _ow_x <= 1 )) || return 2
+    if (( _ow_x == 1 )); then
+      _ow_b=$(ow_rebasing "$2") || return 2
+      [[ -n "$_ow_b" ]] || { ow_detached_work "$1" "$2" "$3" "$5"; return; }
+    fi
     [[ "$_ow_b" == "refs/heads/$5" ]] || return 1
-    # The check must write nothing, and a user's status.showUntrackedFiles=no would hide new files.
-    _ow_o=$(git --no-optional-locks -C "$2" status --porcelain --untracked-files=normal 2>/dev/null) || return 2
-    [[ -z "$_ow_o" ]] || return 0
-    git_holds "$1" "$3" "refs/heads/$5" && return 1
+    ow_dirty "$2"
+    case $? in 0) return 0 ;; 2) return 2 ;; esac
+    git_holds "$1" "$3" "refs/heads/$5" || return 0
+    (( _ow_x == 1 )) || return 1
+    # A rebase stopped on a clean tree may hold commits that the branch doesn't have yet.
+    _ow_base=$(base_ref "$1" "$MAIN"); [[ -n "$_ow_base" ]] || return 2
+    _ow_tip=$(git -C "$2" rev-parse --verify -q HEAD 2>/dev/null) || return 2
+    git_holds "$1" "$3" "$_ow_tip" && return 1
+    git_holds "$1" "$_ow_base" "$_ow_tip" && return 1
     return 0
   fi
   _ow_base=$(base_ref "$1" "$MAIN"); [[ -n "$_ow_base" ]] || return 2
-  _ow_o=$(git -C "$2" log --no-show-signature --format='%ct %s' HEAD --not "$3" "$_ow_base" 2>/dev/null) || return 2
-  while read -r _ow_t _ow_s; do
-    # Old worktrees hold other specs' commits for the same task ids: only one made since this task started counts.
-    [[ -n "$_ow_t" ]] && (( _ow_t >= $6 )) || continue
-    [[ "${_ow_s%%(*}" =~ ^[a-z]+$ ]] || continue
-    _ow_s=${_ow_s#*(}
-    [[ "$_ow_s" == "$4):"* || "$_ow_s" == "$4)!:"* ]] || continue
-    _ow_b=$(git -C "$2" rev-parse --verify -q HEAD 2>/dev/null) || return 2
-    git_holds "$1" "$3" "$_ow_b" && return 1
-    git_holds "$1" "$_ow_base" "$_ow_b" && return 1
-    return 0
-  done <<<"$_ow_o" || return 2
+  _ow_b=$(ow_rebasing "$2") || return 2
+  # Mid-rebase, the commits not yet replayed are only on the branch.
+  [[ -z "$_ow_b" ]] || _ow_revs+=("$_ow_b")
+  for _ow_rev in "${_ow_revs[@]}"; do
+    _ow_o=$(git -C "$2" log --no-show-signature --format='%ct %s' "$_ow_rev" --not "$3" "$_ow_base" 2>/dev/null) || return 2
+    while read -r _ow_t _ow_s; do
+      # Old worktrees hold other specs' commits for the same task ids: only one made since this task started counts.
+      [[ -n "$_ow_t" ]] && (( _ow_t >= $6 )) || continue
+      [[ "${_ow_s%%(*}" =~ ^[a-z]+$ ]] || continue
+      _ow_s=${_ow_s#*(}
+      [[ "$_ow_s" == "$4):"* || "$_ow_s" == "$4)!:"* ]] || continue
+      _ow_tip=$(git -C "$2" rev-parse --verify -q "$_ow_rev" 2>/dev/null) || return 2
+      git_holds "$1" "$3" "$_ow_tip" && break
+      git_holds "$1" "$_ow_base" "$_ow_tip" && break
+      return 0
+    done <<<"$_ow_o" || return 2
+  done
   return 1
 }
 
@@ -174,8 +227,10 @@ ow_check() {
     echo "$_ow_line"
   done <<<"$_ow_lines" || return 2
 
-  _ow_tasks=$(jq -r '.tasks[] | select(.status == "in_progress")
-    | [.id, .branch // "", (.started // "1970-01-01T00:00:00Z" | fromdateiso8601 | tostring)]
+  # `started` moves when a task is started again, so the history's earliest start bounds its commits.
+  _ow_tasks=$(jq -r '(.history // []) as $h | .tasks[] | select(.status == "in_progress") | .id as $i
+    | [.id, .branch // "", ([.started // "1970-01-01T00:00:00Z", ($h[] | select(.what == "task" and .id == $i and .action == "start") | .at)]
+      | map(fromdateiso8601) | min | tostring)]
     | if any(.[]; test("[\u0000-\u001f]")) then error("control character") else join("\u001f") end' <<<"$_ow_json" 2>/dev/null) \
     || { echo "$_ow_slug: can't tell what is in progress: its tasks can't be read"; return 2; }
   while IFS=$'\x1f' read -r _ow_id _ow_br _ow_at; do
@@ -199,6 +254,8 @@ ow_check() {
           1) ;;
           0) _ow_hit=1; (( _ow_rc == 2 )) || _ow_rc=1
             echo "$_ow_slug $_ow_id: in progress, and the worktree $_ow_p holds work for it. Merge that work (git merge), or give it up: kit-status set $_ow_slug task $_ow_id reset" ;;
+          3) _ow_hit=1; _ow_rc=2
+            echo "$_ow_slug $_ow_id: can't tell whether the worktree $_ow_p holds work for it: its HEAD is detached and it has changes. Switch it to a branch, or commit or remove the changes" ;;
           *) _ow_hit=1; _ow_rc=2; echo "$_ow_slug $_ow_id: can't tell whether the worktree $_ow_p holds work for it: git failed" ;;
         esac
       done
