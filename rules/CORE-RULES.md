@@ -56,11 +56,7 @@ With `HAWTHORNE_RUN` set nobody is there to answer, so never ask or wait: a ques
 with its brief. Commits stay local, and every other rule stands. The lead's rules are in the `hawthorne` skill.
 
 ## Campaigns (/moab, experimental)
-A campaign is one Hawthorne stage a night with a check-in every morning, planned in `campaign.md`. The user approves the
-campaign and every re-plan, and starts and resumes stages, from their own shell (`moab approve|start|resume`); agents
-never run those. A stage's lead reads `moab journal <campaign>` first, records what later nights need with
-`moab journal ... add`, and records each exit criterion with `moab exit`, only after checking it. Quote
-`moab status` or `kit-status campaign`; never report a campaign's state from memory.
+The user approves, starts and resumes; agents never do. Quote `moab status`. The rest is in the `moab` skill.
 
 ## Status
 `kit-status` computes where a spec stands from `.agent/status/<slug>.json`, files and git; quote it, and
