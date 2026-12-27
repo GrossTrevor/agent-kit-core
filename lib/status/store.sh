@@ -161,7 +161,8 @@ ship_of() {
 }
 branch_elsewhere() {  # branch_elsewhere <branch>: 0 it holds work this checkout doesn't have, 1 it doesn't, 2 git failed
   ow_has_ref "$MAIN" "$1" || return
-  [[ "$(current_branch)" != "$1" ]] && ! git -C "$MAIN" merge-base --is-ancestor "$1" HEAD 2>/dev/null
+  # By its full name: git resolves a bare one to a tag first.
+  [[ "$(current_branch)" != "$1" ]] && ! git -C "$MAIN" merge-base --is-ancestor "refs/heads/$1" HEAD 2>/dev/null
 }
 ship_elsewhere() {  # the spec's branch holds work this checkout doesn't have; 2 git failed
   main_is_repo || return 1
@@ -182,9 +183,10 @@ dec_older() {  # dec_older <slug>: 0 and that branch, 1 there is none, 2 git fai
 }
 spec_cat() {  # spec_cat <slug> <file>: the live copy of a spec file, wherever it is
   local rel="$SPECS_DIR/$1/$2" ref base b
-  if [[ "$2" == decisions.md ]] && ref=$(dec_older "$1" 2>/dev/null); then git -C "$MAIN" show "$ref:$rel"; return; fi
+  if [[ "$2" == decisions.md ]] && ref=$(dec_older "$1" 2>/dev/null); then git -C "$MAIN" show "refs/heads/$ref:$rel"; return; fi
   b=$(spec_branch "$1")
-  if ship_elsewhere "$1" && git -C "$MAIN" cat-file -e "$b:$rel" 2>/dev/null; then git -C "$MAIN" show "$b:$rel"; return; fi
+  if ship_elsewhere "$1" && git -C "$MAIN" cat-file -e "refs/heads/$b:$rel" 2>/dev/null; then git -C "$MAIN" show "refs/heads/$b:$rel"; return; fi
+  b=refs/heads/$b
   if [[ -f "$MAIN/$rel" ]]; then cat "$MAIN/$rel"; return; fi
   main_is_repo || return 1
   base=$(base_ref "$MAIN")

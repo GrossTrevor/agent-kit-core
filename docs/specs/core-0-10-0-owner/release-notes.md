@@ -18,7 +18,8 @@ public verb, skill or agent changed.
 **Taking over (R9 to R11)**
 - When a mode takes a spec that another mode has, it is refused with exit 2, and nothing changes, if the owner's run is
   live, a done task's branch isn't in the branch the new mode starts from, a task is in progress and a linked worktree
-  holds work for it, or git or a file can't be read to tell.
+  holds work for it, or git or a file can't be read to tell. A run other than the recorded one that names the spec, has
+  begun and isn't finished counts as "can't tell" while a supervisor is, or may be, alive.
 - An in-progress task with no such work is named in a `note:` line, and the take-over goes through.
 - `hawthorne init` refuses an unmerged done task whoever has the spec, as before. It now also refuses when git can't say
   whether the branch is merged.
@@ -70,9 +71,13 @@ Under `## 0.9.1 to 0.10.0` in MIGRATION.md:
 New: `tests/test-status-stage-branch-0-10-0.sh`, `tests/test-owner-record-0-10-0.sh`,
 `tests/test-owner-conflict-0-10-0.sh`, `tests/test-hawthorne-owner-0-10-0.sh`,
 `tests/test-hawthorne-review-missing-0-10-0.sh`, `tests/test-status-owner-next-0-10-0.sh` and the review fix rounds'
-`tests/test-owner-review-r1-0-10-0.sh` and `tests/test-owner-review-r2-0-10-0.sh`. No fixture or mock changed.
+`tests/test-owner-review-r1-0-10-0.sh`, `tests/test-owner-review-r2-0-10-0.sh` and
+`tests/test-owner-review-r3-0-10-0.sh`. No fixture or mock changed.
 
 ## Known limits
+
+- A failed write of `current` in `hawthorne init` leaves the specs' records naming a run that doesn't exist, and the
+  previous owner is lost.
 
 - `moab resume` can't resume a crashed stage: it says the stage is still stopping, and `hawthorne resume` refuses campaign
   runs. The next step still names `moab resume` for it.
