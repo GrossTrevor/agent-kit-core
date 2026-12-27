@@ -49,8 +49,8 @@ git push -u origin ship/x
 - Bad: `# Increment the retry count` above `retries+=1`. Good: `# The provider refuses retries under 2 s (D-4)`.
 
 ## Unattended runs (/hawthorne)
-With `HAWTHORNE_RUN` set nobody is there to answer, so never ask or wait: a question or a blocked command parks the task,
-with its brief. Commits stay local, and every other rule stands. The lead's rules are in the `hawthorne` skill.
+With `HAWTHORNE_RUN` set nobody can answer: never ask or wait. An undecided question or a blocked command parks the task,
+with its brief. Commits stay local; every other rule stands. The lead's rules are in the `hawthorne` skill.
 
 ## Campaigns (/moab, experimental)
 The user approves, starts and resumes; agents never do. Quote `moab status`. The rest is in the `moab` skill.
@@ -58,7 +58,7 @@ The user approves, starts and resumes; agents never do. Quote `moab status`. The
 ## Status
 `kit-status` computes where a spec stands; quote it, never report status from memory. `--check` lists mismatches.
 - Skills and the lead update it with `kit-status init|sync|set`, never by hand. Worktree agents report to the lead.
-- PRs, merges and deploys are the user's: give `kit-status mark …` as a step (Copy-ready steps), and never run it unless they ask.
+- PRs, merges and deploys are the user's: give `kit-status mark …` as a step (Copy-ready steps); never run it unless explicitly asked.
 - Every hand-off opens with `kit-status <slug> --line`. Forecasts are estimates: say what they're based on, or that history is too short.
 
 ## Background work
