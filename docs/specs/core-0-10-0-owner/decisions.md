@@ -103,3 +103,18 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
 **Recommendation:** B, because it covers the case that went wrong and needs no locked edit. Confidence: high.
   What would change it: a plain Hawthorne run losing its review the same way. If it turns out wrong: add the key everywhere later, with the two-line edit.
 **Timeline impact:** A: a re-plan or a red branch for part of the night. B: none.
+
+### D-8: How should review findings 2 and 4 be closed, given the locked property test?  [blocks: T3]  [reversible: yes]
+**Status:** decided-by-hawthorne · **Raised:** 2026-12-27 by hawthorne · **Decided:** 2026-12-27
+**Answer (Hawthorne, review in the morning):** Option A. it closes both repros without a locked edit, and it only adds refusals
+  To reverse: revert the fix commit that names findings 2 and 4 on the stage branch (cost: one small revert; both findings are open again)
+**Unblocked:** T3
+**Why it matters now:** two high findings stay open: a stale recorded branch hides work on another branch, and a live run stops counting once another run is prepared.
+**Context:** the plain fixes turn `tests/test-owner-conflict-0-10-0.sh` red. Finding 2 (fall back to commit subjects) fails three property cases: its model expects no look at other worktrees when a branch is recorded. Finding 4 (begun, not current, supervisor alive reads as unknown) fails two: its table says such a run is stopped. The review is `.agent/review/ship/core-0-10-0-s3-core-0-10-0-owner-t3.md`.
+**Options:**
+  A. Narrower conditions: look at other branches only when the history has a `done` or `reset` for the task; read the run as unknown only when `current` names a run file that exists. No locked edit, and only more refusals.
+  B. The plain fixes, with the user editing the test's model at a check-in. Wider refusals; the findings stay open until then.
+  (C. defer — ship both as known limits)
+**Recommendation:** A because it covers both repros and only adds refusals. Confidence: medium.
+  What would change it: a stale branch with no `done` or `reset` in the history. If it turns out wrong: a repro shows a take-over with unmerged work; one condition to widen.
+**Timeline impact:** A: a short fix round tonight. B: waits for the check-in. C: none.
