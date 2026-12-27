@@ -27,8 +27,14 @@ ow_run_state() {  # ow_run_state <run id>: live, prepared, stopped, finished, go
   if [[ -e "$_ow_h/current" ]]; then _ow_cur=$(cat "$_ow_h/current" 2>/dev/null) || { echo unknown; return; }; fi
   case "$_ow_s" in
     begun)
-      # pid and alive belong to the directory, so they speak for this run only while it is the current one.
-      [[ "$_ow_cur" == "$1" ]] || { echo stopped; return; }
+      # pid and alive belong to the directory, so they speak for this run only while it is the current one. Init moves
+      # `current` while a supervisor is going, so a live one under another run leaves this one's state open (D-8 A).
+      if [[ "$_ow_cur" != "$1" ]]; then
+        [[ -n "$_ow_cur" && -e "$_ow_h/run-$_ow_cur.json" ]] || { echo stopped; return; }
+        ow_alive; _ow_rc=$?
+        if (( _ow_rc == 1 )); then echo stopped; else echo unknown; fi
+        return
+      fi
       ow_alive; _ow_rc=$?
       case "$_ow_rc" in 0) echo live ;; 1) echo stopped ;; *) echo unknown ;; esac ;;
     prepared) if [[ "$_ow_cur" == "$1" ]]; then echo prepared; else echo gone; fi ;;
@@ -138,8 +144,9 @@ ow_detached_work() {  # ow_detached_work <repo> <worktree> <start> <recorded bra
   return "$_ow_x"
 }
 
-# ow_wt_work <repo> <worktree> <start> <task> <recorded branch or ""> <task started, epoch>: 0 the worktree holds work for
-# the task that isn't in <start>, 1 it doesn't, 2 couldn't tell, 3 a detached HEAD with changes it can't place.
+# ow_wt_work <repo> <worktree> <start> <task> <recorded branch or ""> <task started, epoch> <1 once done or reset>: 0 the
+# worktree holds work for the task that isn't in <start>, 1 it doesn't, 2 couldn't tell, 3 a detached HEAD with changes it
+# can't place.
 ow_wt_work() {
   local _ow_b _ow_x _ow_o _ow_base _ow_t _ow_s _ow_tip _ow_rev
   local -a _ow_revs=(HEAD)
@@ -150,17 +157,20 @@ ow_wt_work() {
       _ow_b=$(ow_rebasing "$2") || return 2
       [[ -n "$_ow_b" ]] || { ow_detached_work "$1" "$2" "$3" "$5"; return; }
     fi
-    [[ "$_ow_b" == "refs/heads/$5" ]] || return 1
-    ow_dirty "$2"
-    case $? in 0) return 0 ;; 2) return 2 ;; esac
-    git_holds "$1" "$3" "refs/heads/$5" || return 0
-    (( _ow_x == 1 )) || return 1
-    # A rebase stopped on a clean tree may hold commits that the branch doesn't have yet.
-    _ow_base=$(base_ref "$1" "$MAIN"); [[ -n "$_ow_base" ]] || return 2
-    _ow_tip=$(git -C "$2" rev-parse --verify -q HEAD 2>/dev/null) || return 2
-    git_holds "$1" "$3" "$_ow_tip" && return 1
-    git_holds "$1" "$_ow_base" "$_ow_tip" && return 1
-    return 0
+    if [[ "$_ow_b" == "refs/heads/$5" ]]; then
+      ow_dirty "$2"
+      case $? in 0) return 0 ;; 2) return 2 ;; esac
+      git_holds "$1" "$3" "refs/heads/$5" || return 0
+      (( _ow_x == 1 )) || return 1
+      # A rebase stopped on a clean tree may hold commits that the branch doesn't have yet.
+      _ow_base=$(base_ref "$1" "$MAIN"); [[ -n "$_ow_base" ]] || return 2
+      _ow_tip=$(git -C "$2" rev-parse --verify -q HEAD 2>/dev/null) || return 2
+      git_holds "$1" "$3" "$_ow_tip" && return 1
+      git_holds "$1" "$_ow_base" "$_ow_tip" && return 1
+      return 0
+    fi
+    # `reset` and `start` keep the recorded branch, so after a done or a reset the work may be on another one (D-8 A).
+    [[ "$7" == 1 ]] || return 1
   fi
   _ow_base=$(base_ref "$1" "$MAIN"); [[ -n "$_ow_base" ]] || return 2
   _ow_b=$(ow_rebasing "$2") || return 2
@@ -188,7 +198,7 @@ ow_wt_work() {
 ow_check() {
   local _ow_slug=$1 _ow_f=$2 _ow_new=$3 _ow_ship=$4 _ow_from=$5 _ow_camp=${6:-} _ow_rc=0
   local _ow_json _ow_rec _ow_mode _ow_run _ow_rcamp _ow_stage _ow_repos _ow_lines _ow_line _ow_tasks _ow_id _ow_br _ow_at
-  local _ow_r _ow_s _ow_x _ow_i _ow_n _ow_hit _ow_p
+  local _ow_r _ow_s _ow_x _ow_i _ow_n _ow_hit _ow_p _ow_past
   local -a _ow_wt=()
   # Slurped, because jq succeeds on an empty file, which would read as "no record".
   if ! { _ow_json=$(cat "$_ow_f" 2>/dev/null) && _ow_rec=$(jq -rs 'def clean: tostring | gsub("[\u0000-\u001f\u007f]"; "?");
@@ -210,7 +220,7 @@ ow_check() {
         else echo "$_ow_slug: run $_ow_run is working on it. Stop it first: hawthorne stop"; fi ;;
       prepared|stopped|finished|gone) ;;
       *) _ow_rc=2
-        echo "$_ow_slug: can't tell whether run $_ow_run is live: its files under $MAIN/.agent/hawthorne can't be read. Repair or remove run-$_ow_run.json there" ;;
+        echo "$_ow_slug: can't tell whether run $_ow_run is live: its files under $MAIN/.agent/hawthorne can't be read, or a supervisor is going under another run. Stop that one (hawthorne stop), or repair or remove run-$_ow_run.json there" ;;
     esac
   fi
 
@@ -230,10 +240,11 @@ ow_check() {
   # `started` moves when a task is started again, so the history's earliest start bounds its commits.
   _ow_tasks=$(jq -r '(.history // []) as $h | .tasks[] | select(.status == "in_progress") | .id as $i
     | [.id, .branch // "", ([.started // "1970-01-01T00:00:00Z", ($h[] | select(.what == "task" and .id == $i and .action == "start") | .at)]
-      | map(fromdateiso8601) | min | tostring)]
+      | map(fromdateiso8601) | min | tostring),
+      (if any($h[]; .what == "task" and .id == $i and (.action == "done" or .action == "reset")) then "1" else "0" end)]
     | if any(.[]; test("[\u0000-\u001f]")) then error("control character") else join("\u001f") end' <<<"$_ow_json" 2>/dev/null) \
     || { echo "$_ow_slug: can't tell what is in progress: its tasks can't be read"; return 2; }
-  while IFS=$'\x1f' read -r _ow_id _ow_br _ow_at; do
+  while IFS=$'\x1f' read -r _ow_id _ow_br _ow_at _ow_past; do
     [[ -n "$_ow_id" ]] || continue
     _ow_hit=0
     while IFS= read -r _ow_r; do
@@ -248,7 +259,7 @@ ow_check() {
         [[ "${_ow_wt[_ow_i]}" == dir ]] || continue
         _ow_p=${_ow_wt[_ow_i + 1]}
         if _ow_s=$(ow_start "$_ow_r" "$_ow_ship" "$_ow_from"); then
-          ow_wt_work "$_ow_r" "$_ow_p" "${_ow_s%%$'\t'*}" "$_ow_id" "$_ow_br" "$_ow_at"; _ow_x=$?
+          ow_wt_work "$_ow_r" "$_ow_p" "${_ow_s%%$'\t'*}" "$_ow_id" "$_ow_br" "$_ow_at" "$_ow_past"; _ow_x=$?
         else _ow_x=2; fi
         case "$_ow_x" in
           1) ;;
