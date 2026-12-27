@@ -6,7 +6,9 @@ depends on no other stage. S5 (one front door per mode) and S7 (heads-up) build 
 **+1 review:** T3 and T4, which change what `hawthorne init` refuses and what the run tells its lead.
 
 Open decisions: none. In `decisions.md`, answered by the user on 2026-12-27: D-1 A (the scripts claim a spec, no
-skill edit), D-2 A (only a real conflict refuses a change of mode) and D-3 A (no `- Adopt:` line in campaign.md).
+skill edit), D-2 A (only a real conflict refuses a change of mode) and D-3 A (no `- Adopt:` line in campaign.md); and, from planning,
+D-4 A (an old run file names the branch only for `--check` and `handoff`), D-5 A (the log's guard covers `answer`), D-6 A (a crashed run
+reads as stopped) and D-7 B (`hawthorne next` names the review path only for a stage's branch).
 
 Defaults taken, for the user to correct at approval:
 - A spec with no owner record behaves as on 0.9.1. Nothing is written to old status files until a mode next takes the spec.
@@ -81,9 +83,10 @@ check THEN the take-over SHALL be refused.
 
 ### Stage branches (B-126)
 
-R12. WHEN a spec's files are read, by `kit-status` or its `--check`, THE script SHALL look on the owner's branch, or without a
-record on the branch the newest run file names, in the places where it looks on `<BRANCH_PREFIX><slug>` today. The guard that stops
-`decision add` from forking a log SHALL use the same branch.
+R12. WHEN a spec's files are read, by `kit-status` or its `--check`, THE script SHALL look on the owner's branch, in the places
+where it looks on `<BRANCH_PREFIX><slug>` today. Without a record, only `--check` and `handoff` SHALL use the branch that the newest run
+file names (D-4 A). The guard that stops `decision add` and `decision answer` from forking a log SHALL use the owner's branch too, when
+that branch holds `decisions.md`, and SHALL name it (D-5 A).
 
 R13. `kit-status handoff <slug>` SHALL give the steps for that branch.
 
@@ -92,12 +95,13 @@ R13. `kit-status handoff <slug>` SHALL give the steps for that branch.
 R14. IF a spec finishes whole in a run and no review file is found THEN the morning report SHALL list it under "Needs you", with
 the path it looked for and the branch to review.
 
-R15. WHEN `hawthorne next` tells the lead to wrap up a spec THE output SHALL name the exact path the review is read from.
+R15. WHEN `hawthorne next` tells the lead to wrap up a whole spec whose ship branch isn't `<BRANCH_PREFIX><slug>` THE output SHALL name the
+exact path the review is read from. For any other branch the output SHALL be as on 0.9.1 (D-7 B).
 
 ### What must not change
 
 R16. No adapter key, command, skill or agent source SHALL be added or changed. `mark`, `sync`, `init` and `decision answer` SHALL
-behave as on 0.9.1.
+behave as on 0.9.1, except for the guard on `answer` in R12.
 
 R17. WITH no owner record and no run file, every output of `kit-status` SHALL be the same as on 0.9.1, on both mock kits.
 

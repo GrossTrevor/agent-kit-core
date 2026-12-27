@@ -46,3 +46,60 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
 **Recommendation:** A, because S3 is already full. Confidence: medium.
   What would change it: a half-finished spec the user wants in a campaign soon. If it turns out wrong: it is added later without changing the record.
 **Timeline impact:** A: none. B: S3 may spill into a second night.
+
+### D-4: With no owner record, where may kit-status use the branch that the newest run file names?  [blocks: T1]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-12-27 by planner · **Decided:** 2026-12-27
+**Answer (user):** A: the owner's branch everywhere; the newest run file only in `--check` and `handoff`. By the user.
+**Unblocked:** nothing else
+**Why it matters now:** R12 says everywhere. A locked test forbids it outside `--check`, so T1 as written turns the suite red.
+**Context:** `tests/test-status-check-run-ship-0-8-1.sh:340-378` has a run file naming a stage branch and no owner record. It wants `kit-status demo`, `--json`, `--line`, the bare list, `decision list` and `decision show` to print what they print with no run file, and D-2 on the stage branch not to be listed. R18 says no locked test changes. From 0.10.0 every new run writes a record, so the fallback only serves specs whose last run was made by an older version.
+**Options:**
+  A. Follow the owner's branch everywhere, and the run file only in `--check` (as today) and `handoff` — no locked edit; low risk; a spec whose only run predates 0.10.0 reads as on 0.9.1
+  B. R12 as written — a locked edit of that section, which reverses what it checks; old run files can change what old specs print
+**Recommendation:** A because new runs lose nothing and old specs can't change. Confidence: high.
+  What would change it: an unfinished stage from 0.9.1 that you still want read from its branch. If it turns out wrong: a spec shows main's copy of its files; the fix is one helper.
+**Timeline impact:** A none. B needs the locked edit before prep, and about half an hour more in T1.
+
+### D-5: May `kit-status decision answer` refuse on main while an unmerged stage branch holds that spec's log?  [blocks: T1]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-12-27 by planner · **Decided:** 2026-12-27
+**Answer (user):** A: the guard covers `answer` too, only when the stage branch holds decisions.md, and names that branch. One exception to R16. By the user.
+**Unblocked:** T1
+**Why it matters now:** R16 keeps `decision answer` as on 0.9.1. R12 moves the reads and the fork guard to the stage branch, and `answer` shares both.
+**Context:** `dec_write_guard` (`lib/status/decisions.sh:72`) is called by `cmd_dec_add` and `cmd_dec_answer`, so `answer` already refuses for `ship/<slug>`. If `answer` read the stage's log but wrote main's, it could print "recorded" for an entry main's file doesn't have. The locked `tests/test-moab.sh:238-242` answers on main while the stage branch exists but holds no `decisions.md`, so the guard may fire only when the branch holds that file.
+**Options:**
+  A. The guard covers `answer` too, only when the stage branch holds `decisions.md` — no forked log; you switch branch first, and the message names it; R16 gets this one exception
+  B. `answer` reads and writes main's copy, as on 0.9.1 — R16 holds to the letter; an answer to a stage's own question says there is no such entry
+**Recommendation:** A because it is the rule `ship/<slug>` already has. Confidence: high.
+  What would change it: you often answer stage questions from main before merging. If it turns out wrong: a refusal that names the branch; one condition to undo.
+**Timeline impact:** none for either.
+
+### D-6: Should a run whose supervisor died count as stopped, rather than live?  [blocks: T2]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-12-27 by planner · **Decided:** 2026-12-27
+**Answer (user):** A: live also needs the supervisor to be alive; an unfinished run whose supervisor died reads as stopped. By the user.
+**Unblocked:** T2
+**Why it matters now:** design.md counts it as live and says `hawthorne stop` settles it. It doesn't, so R9 could block a spec with no way out.
+**Context:** `cmd_stop` (`lib/hawthorne/session.sh:256`) dies with "no run is going here" when the supervisor is gone. Only a resume finishes such a run. For a Moab stage, `mb_sync` keeps it `running`, and `moab resume` then says it is still stopping (`lib/moab/stage.sh:341`). `hw_alive` (`session.sh:13`) already tells the two apart: the pid answers, or the `alive` file is under 90 seconds old.
+**Options:**
+  A. Live needs `hw_alive`'s rule as well; an unfinished run that isn't alive reads as stopped: R7 shows the resume command and R9's other checks still apply — small; in the seconds between start and the first tick it may read as stopped
+  B. Keep the design's table — a crashed run blocks its specs until someone edits its run file by hand
+**Recommendation:** A because a crash must not lock a spec. Confidence: high.
+  What would change it: a supervisor that can go 90 seconds without a tick. If it turns out wrong: a take-over beside a working run, seen in the spec's history; one function to change.
+**Timeline impact:** none for A. B risks a stuck campaign after any crash.
+
+### D-7: Does `hawthorne next` name the review path for every run, or only for a stage's branch?  [blocks: T4]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-12-27 by planner · **Decided:** 2026-12-27
+**Answer (user):** B: `hawthorne next` names the review path only when the ship branch isn't the plain prefix and slug, so no locked edit is needed. By the user.
+**Unblocked:** T4
+**Why it matters now:** R15 adds a key to the `spec` step that `hawthorne next` prints. A locked test compares that whole line byte for byte.
+**Context:**
+- `tests/test-hawthorne-per-session.sh:87` and `:91` hold the exact JSON for a finished `ship/psspec`, a plain run's branch.
+- The campaign's scope limits and S3's exit criterion allow a locked edit only when the user makes it before the night. Made then, it turns every fast check red until T4 lands.
+- B-179 happened on a campaign stage, whose branch isn't `<prefix><slug>`.
+
+**Options:**
+  A. R15 as written, for every run. Needs the two locked lines changed, and a change to the campaign's rule or a red branch until T4.
+  B. The key only when the ship branch isn't `<prefix><slug>`. No locked edit. It covers every Moab stage. A plain run's lead isn't told the path, but the missing review still shows under "Needs you".
+
+**Recommendation:** B, because it covers the case that went wrong and needs no locked edit. Confidence: high.
+  What would change it: a plain Hawthorne run losing its review the same way. If it turns out wrong: add the key everywhere later, with the two-line edit.
+**Timeline impact:** A: a re-plan or a red branch for part of the night. B: none.
