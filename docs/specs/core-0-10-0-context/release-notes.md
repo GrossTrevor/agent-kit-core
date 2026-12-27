@@ -60,7 +60,7 @@ Line numbers are this branch's. "Format" is `templates/decision-brief.md`, which
 | | keep existing open-question lists, by D-id | Format:31-32 |
 | | agents in a worktree can't write the log, and where their brief goes | Format:33-34 |
 | CORE, Unattended runs | started by `hawthorne start` after the user approves the overlay | H:57-71 |
-| | inside the delegation rules, take the recommended option with `hawthorne decide`, otherwise park | H:178-198 (CORE:52 now says only "parks": see Known limits, R1-1) |
+| | inside the delegation rules, take the recommended option with `hawthorne decide`, otherwise park | H:178-198 (CORE:52 parks only an undecided question: D-4 A) |
 | | the question tool is off in a run | H:84 |
 | | never push, open a PR or deploy; never loosen a test | H:91, H:94-95; `rules/WORKFLOW-RULES.md`:19 and :24; CORE:8-9 |
 | CORE, Campaigns | one stage a night, a check-in every morning, planned in `campaign.md` | M:14-16, M:29 |
@@ -71,7 +71,6 @@ Line numbers are this branch's. "Format" is `templates/decision-brief.md`, which
 | CORE, Status | the state file's path; computed from files and git | help: `bin/kit-status`:2 and :44 |
 | | the planner and the verifier update the status too | help: `bin/kit-status`:20 (skills and the lead); `agents/planner.md`:59, `agents/verifier.md`:29-31 |
 | | the forms of `mark` (`pr-open`, `merged`, `closed`, `deployed <stage>`) | help: `bin/kit-status`:16-17 |
-| | run `mark` only when the user asks "explicitly" (CORE:61 now says "unless they ask") | `skills/status/SKILL.md`:28-29 |
 | CORE, Copy-ready steps | relayed steps keep their numbers | H:218-219 (CORE:41 keeps "exactly as printed") |
 | WORKFLOW-RULES, header | truthfulness, decision briefs, unattended runs and status are in CORE-RULES.md | CORE's own headings (:6, :12, :51, :58); WORKFLOW-RULES:4 says it loads with it |
 | | this file names the commands | CORE:3-4 |
@@ -126,10 +125,9 @@ The user's other locked edit, the render sums for the descriptions, is already o
 - `kit-status` on PATH is the installed release until the user installs the new one, so until then the command runs by
   path (`bash bin/kit-status decision template`).
 
-From review r1, all low, and left as they are because the first two change text the user approved:
-- "Unattended runs" says any question parks the task, while the `hawthorne` skill has the lead decide one inside the
-  delegation rules. It errs on the safe side (R1-1, B-313, with a wording that fits).
-- `mark` lost the word "explicitly", and the place that still has it isn't one the Status section points at (R1-2, B-314).
+From review r1, all low. R1-1 (B-313) and R1-2 (B-314) are fixed by D-4 A, in `ad0ef17`, after the review: an undecided
+question parks the task, and `mark` is run only when explicitly asked. Reverting `c732225` or `e77fa05` alone can now
+conflict with that commit. What is left:
 - `kit-status decision list` is now named as the first check in every repo. Where the kit isn't on, it exits 2 and says
   so (R1-3, B-315).
 - When an adapter value names an unknown key, `kit-info render` leaves a hole and exits 0, and so does the printed format.

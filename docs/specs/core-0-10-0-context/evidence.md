@@ -1,4 +1,4 @@
-READY for the user's day step and merge: review r1 approves (8253571, with Codex) and `agent-verify full` PASS on 3382bed. Needs attention: the after-sweep hasn't run and must say KEEP before the merge, and four low review findings are left, two of them about the approved rules text
+READY for the user's day step and merge: reviews r1 and r2 approve and `agent-verify full` PASS on the text of ad0ef17. Needs attention: the after-sweep hasn't run and must say KEEP before the merge
 
 # Evidence: core-0-10-0-context (campaign core-0-10-0, stage S2)
 
@@ -16,12 +16,9 @@ core-0-10-0-context: tasks in progress · 4/5 tasks · M1 2026-12-26 no estimate
 1. **The after-sweep decides the merge (R15).** Nothing here shows how agents behave on the shorter text. The user runs the
    sweep from main's harness on this branch, then `compare --rule diet` against `base-0.9.1-c`. On DROP, the commit behind the
    loss is reverted; the release notes list each commit and the locked test block that goes with it.
-2. **Two findings are about the text the user approved, so the night left them.** Both are in the backlog (B-313, B-314).
-   - R1-1: CORE-RULES now says any question parks the task, while the `hawthorne` skill lets the lead decide one inside the
-     delegation rules. It errs on the safe side. A wording that fits is ready: "nobody can answer, so never ask or wait: an
-     undecided question or a blocked command parks the task" (10,731 bytes, exactly the limit).
-   - R1-2: `mark` lost the word "explicitly". Putting it back needs about 8 bytes cut elsewhere.
-   - Changing either before the sweep means the sweep measures the final text.
+2. **Two findings about the approved text were fixed after the night** (B-313, B-314; D-4 A, the user's, at the check-in): `ad0ef17`
+   rewords two sentences of CORE-RULES.md at the same size. Review r2 approves it. It notes that "unless explicitly asked" no
+   longer says by whom; the user approved those words, and naming them would take the last 3 free bytes.
 3. **B-315 and B-316** hold the other two findings: `decision list` is named first even where the kit isn't on (R1-3), and `kit-info render`
    exits 0 when an adapter value names an unknown key (R1-4, older than this branch).
 4. **T2 adds one line to what an unattended run may do without a prompt:** exactly `kit-status decision template`. The review
@@ -40,6 +37,7 @@ core-0-10-0-context: tasks in progress · 4/5 tasks · M1 2026-12-26 no estimate
 
 | head | what | result |
 |---|---|---|
+| ad0ef17, the D-4 wording, run before its commit | `agent-verify full` | `VERIFY full: PASS (7 steps; untested: 8 files)`; tests/run.sh 452 of 452 |
 | 3382bed, the finished stage | `agent-verify full` | `VERIFY full: PASS (7 steps; untested: 8 files)`; tests/run.sh 452 of 452, shellcheck clean on 544 files; semgrep and the secret scan clean |
 | 3382bed | `agent-verify fast` | `VERIFY fast: PASS (2 steps; untested: 8 files)`; tests/run.sh 452 of 452 |
 | T4's merge | `agent-verify fast` | `VERIFY fast: PASS (2 steps; untested: 8 files)`; tests/run.sh 452 of 452, shellcheck clean on 544 files |
@@ -69,10 +67,11 @@ Each new test was red before its change and green after it.
 | round | head | verdict | confirmed | outcome |
 |---|---|---|---|---|
 | 1 | 8253571 | approve | R1-1 to R1-4, low | all four filed in the backlog; R1-3 is also in the release notes |
+| 2 | 2b515be with the D-4 change | approve | R2-1, R2-2, low | R2-1 left as the user approved it; R2-2 fixed in the release notes |
 
-Codex ran twice: `codex review --base main` had nothing to act on; `codex exec` said fix-needed, with R1-1 and one finding the
-reviewer dropped, because the locked render sums already catch it. There was no second round: nothing but docs changed after
-the first.
+In r1, Codex ran twice: `codex review --base main` had nothing to act on; `codex exec` said fix-needed, with R1-1 and one finding the
+reviewer dropped, because the locked render sums already catch it. In r2 it reported
+only R2-2.
 
 ## Exit criteria
 
