@@ -79,6 +79,38 @@ hw_section_needs() {
     printf '%s' "$open" | hw_clean; say ""
   fi
   (( n > 0 )) || [[ -n "$unaccounted$stuck$open" ]] || { say "Nothing is parked."; say ""; }
+  hw_missing_reviews
+}
+# Specs that finished whole with no review file: they read as done everywhere else.
+hw_missing_reviews() {
+  local mr_rows mr_repos="" mr_slug mr_path mr_ship mr_in mr_r mr_name
+  # Not @tsv, which would double a backslash in the path.
+  mr_rows=$(st -r --arg pre "${PREFIX:-}" '(.reviews_missing // {}) as $m | .specs[] | select(.finished and $m[.slug] != null)
+      | [.slug, $m[.slug], (.ship // "" | if . == "" then null else . end) // ($pre + .slug)]
+      | map(tostring | gsub("[\u0000-\u001f\u007f]"; " ")) | join("\u001f")') \
+    || { say "Couldn't read which specs finished without a review."; say ""; return; }
+  [[ -n "$mr_rows" ]] || return 0
+  if kc_multi; then mr_repos=$(hw_repos) || { say "Couldn't list the repos that hold the branches to review."; say ""; mr_repos=""; }; fi
+  while IFS=$'\x1f' read -r mr_slug mr_path mr_ship; do
+    [[ -n "$mr_slug" ]] || continue
+    mr_in=""
+    while IFS= read -r mr_r; do
+      [[ -n "$mr_r" ]] || continue
+      mr_name=$(kc_repo_name "$mr_r" "$MAIN")
+      git -C "$mr_r" rev-parse --verify -q "refs/heads/$mr_ship" >/dev/null 2>&1
+      case $? in
+        0) mr_in+="${mr_in:+, }$mr_name" ;;
+        1) ;;
+        *) mr_in+="${mr_in:+, }$mr_name (git failed there)" ;;
+      esac
+    done <<<"$mr_repos"
+    {
+      say "### $mr_slug: finished without a review"
+      say "- **Looked for:** \`$mr_path\`"
+      say "- **Branch to review:** \`$mr_ship\`${mr_in:+ in $mr_in}"
+      say ""
+    } | hw_clean
+  done <<<"$mr_rows"
 }
 hw_denied_commands() {  # from the gate log and the stream's permission denials, this run only
   {
