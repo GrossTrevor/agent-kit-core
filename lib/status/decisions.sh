@@ -68,11 +68,27 @@ dec_lint() {  # dec_lint <file>; prints each problem
   words=$(wc -w < "$f")
   (( words <= 260 )) || say_err "note: this brief is $words words; aim for about 200"
 }
-# The live copy may be on ship/<slug>; writing to an older copy here would fork the log.
+# The live copy may be on the spec's branch; writing to an older copy here would fork the log.
 dec_write_guard() {
+  local _dg_b _dg_log _dg_rc
   [[ "$1" == repo ]] && return 0
-  ship_elsewhere "$1" || return 0  # never true in a workspace, where the log is a plain file at its root
-  die "$PREFIX$1 has the live decisions.md, and this checkout is on $(current_branch). Switch first: git switch $PREFIX$1"
+  main_is_repo || return 0  # in a workspace the log is one plain file at its root
+  owner_branch "$1" >/dev/null || die "can't tell which branch holds the decisions.md of $1, so nothing was written: check $(status_file "$1") and git"
+  _dg_b=$(dec_older "$1"); _dg_rc=$?
+  (( _dg_rc != 2 )) || die "can't tell which branch holds the decisions.md of $1, so nothing was written: git failed"
+  (( _dg_rc != 0 )) || die "$_dg_b has the live decisions.md, and this checkout is on $(current_branch). Switch first: git switch $_dg_b"
+  ship_elsewhere "$1"; _dg_rc=$?
+  (( _dg_rc != 2 )) || die "can't tell which branch holds the decisions.md of $1, so nothing was written: git failed"
+  (( _dg_rc == 0 )) || return 0
+  _dg_b=$(spec_branch "$1")
+  # A stage's branch without the log leaves this copy the only one (D-5). ls-tree, unlike cat-file -e, fails apart from
+  # finding nothing.
+  if [[ "$_dg_b" != "$PREFIX$1" ]]; then
+    _dg_log=$(git -C "$MAIN" ls-tree --name-only "refs/heads/$_dg_b" -- "$(dec_rel "$1")") \
+      || die "can't tell whether $_dg_b holds the decisions.md of $1, so nothing was written"
+    [[ -n "$_dg_log" ]] || return 0
+  fi
+  die "$_dg_b has the live decisions.md, and this checkout is on $(current_branch). Switch first: git switch $_dg_b"
 }
 refresh_decision_links() {
   local slug=$1 ids; [[ "$slug" == repo ]] && return 0

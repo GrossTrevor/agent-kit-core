@@ -55,6 +55,8 @@ SLIB="$CORE_HOME/lib/status"
 . "$CORE_HOME/lib/steps.sh"
 # shellcheck source-path=SCRIPTDIR source=../lib/plan-pins.sh
 . "$CORE_HOME/lib/plan-pins.sh"
+# shellcheck source-path=SCRIPTDIR source=../lib/owner.sh
+. "$CORE_HOME/lib/owner.sh"
 for m in store write decisions backlog render check report campaign handoff; do
   # shellcheck source=/dev/null
   . "$SLIB/$m.sh"
@@ -88,6 +90,7 @@ case "${1:-}" in
   init) shift; cmd_init "$@" ;;
   sync) shift; cmd_sync "$@" ;;
   set) shift; cmd_set "$@" ;;
+  _owner) shift; cmd_owner "$@" ;;  # hawthorne init's entry, so not in --help
   mark) shift; cmd_mark "$@" ;;
   decision) shift; cmd_decision "$@" ;;
   backlog) shift; cmd_backlog "$@" ;;

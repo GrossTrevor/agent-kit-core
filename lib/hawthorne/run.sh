@@ -73,7 +73,8 @@ hw_duration() {  # seconds → 1h 05m
   [[ "${1-}" =~ ^[0-9]{1,10}$ ]] || { printf '?'; return; }
   local s=$((10#$1)); printf '%dh %02dm' "$((s / 3600))" "$(((s % 3600) / 60))"
 }
-hw_kit() { ( cd "$MAIN" && "$CORE_HOME/bin/kit-status" "$@" ); }
+# The variable tells kit-status that a run is calling: a task start claims nothing, and `_owner` answers.
+hw_kit() { ( cd "$MAIN" && KIT_STATUS_FROM_HAWTHORNE=1 "$CORE_HOME/bin/kit-status" "$@" ); }
 hw_verify() { ( cd "$MAIN" && "${HW_VERIFY[@]}" "$@" ); }
 
 hw_lock() {  # kc_lock_try (lib/common.sh); the run has one lead, but the supervisor and `hawthorne stop` write too
@@ -407,46 +408,6 @@ hw_print_pins() {  # hw_print_pins [<run file or pinned.json>]: the rows the use
       (.[] | map_values(clean) | "  \(.slug) \(.task)  \(.file)  (\(.change))")' "${1:-$RUN_JSON}"
 }
 
-# hw_recorded <campaign> <repo> <branch> <start>: 0 when a tip that a merged stage of the campaign recorded in this repo
-# holds the branch (R6): a stage that was squashed and changed its tasks' lines again leaves nothing git can match. The
-# record says only that the base has the work, so the start must be the base or contain its tip. Anything unreadable
-# adds nothing.
-hw_recorded() {
-  local f=$MAIN/.agent/moab/$1/campaign.json label=. repo=$2 br=$3 st=$4 bs tips sha
-  [[ -n "$1" && -f "$f" ]] || return 1
-  kc_multi && label=$(kc_repo_name "$repo" "$MAIN")
-  tips=$(jq -r --arg l "$label" '.stages[] | select(.merged_at != null and .merged_at != false) | .tips[]
-    | select(.repo == $l and (.sha | type == "string" and test("^[0-9a-f]{40,64}$"))) | .sha' <"$f" 2>/dev/null) || return 1
-  [[ -n "$tips" ]] || return 1
-  bs=$(base_ref "$repo" "$MAIN"); [[ -n "$bs" ]] || return 1
-  git -C "$repo" merge-base --is-ancestor "$bs" "$st" 2>/dev/null || return 1
-  while IFS= read -r sha; do
-    git -C "$repo" merge-base --is-ancestor "refs/heads/$br" "$sha" 2>/dev/null && return 0
-  done <<<"$tips"
-  return 1
-}
-
-hw_unmerged_done() {  # hw_unmerged_done <slug> <status json> <ship> <from> [<campaign name>]: dies when a done task's branch isn't in the start (FB-3)
-  local slug=$1 j=$2 ship=${3:-$PREFIX$1} from=$4 camp=${5:-} id br r st b refusals=""
-  while IFS=$'\t' read -r id br; do
-    [[ -n "$br" ]] || continue
-    while IFS= read -r r; do  # a branch gone from every repo counts as merged; each repo that has it is checked against its own start
-      git -C "$r" rev-parse --verify -q "refs/heads/$br" >/dev/null || continue
-      st="" b=base
-      if git -C "$r" rev-parse --verify -q "refs/heads/$ship^{commit}" >/dev/null; then st=$ship; b="its ship branch $ship"
-      elif [[ -n "$from" ]] && git -C "$r" rev-parse --verify -q "refs/heads/$from^{commit}" >/dev/null; then st=$from; b="--from $from"
-      else st=$(base_ref "$r" "$MAIN"); b="the base ${st:-?}"; fi
-      [[ -n "$st" ]] || continue
-      git_holds "$r" "$st" "refs/heads/$br" && continue
-      hw_recorded "$camp" "$r" "$br" "$st" && continue
-      refusals+="  $slug $id: branch $br is not in $b$(kc_multi && printf ' of %s' "$(kc_repo_name "$r" "$MAIN")")"$'\n'
-    done < <(hw_repos)
-  done < <(jq -r '.tasks[] | select(.eff == "done" and (.branch // "") != "") | [.id, .branch] | @tsv' <<<"$j")
-  [[ -z "$refusals" ]] || die "$slug has a done task whose branch isn't merged into where this run starts, so a new ship branch would lack its code:
-${refusals}Either merge the branch into the start (git merge <branch>), or start the run on a branch that holds it: hawthorne init $slug --from <a branch that holds it>
-A branch squash-merged or rebased into the start counts as merged, unless the code it changed was changed again since: then rename or delete the branch, or give --campaign <campaign>/<stage> when a merged stage of that campaign holds it."
-}
-
 cmd_init() {
   hw_refuse_override
   local budget="" retries=3 max_usd="" hb=7200 delegation="" a kv only='{}' ships='{}' froms='{}' campaign=null; local -a slugs=()
@@ -513,7 +474,7 @@ cmd_init() {
     printf '%s\n' "${slugs[@]}" | grep -qxF -- "$s" || die "--only, --ship and --from name $s, which isn't in this run"
   done
 
-  local slug j verifies tasks='[]' specs='[]' scoped pinned='[]' pins
+  local slug j verifies tasks='[]' specs='[]' scoped pinned='[]' pins unmerged
   for slug in "${slugs[@]}"; do
     j=$(hw_kit "$slug" --json) || die "$slug has no status file: kit-status init $slug && kit-status sync $slug"
     [[ "$(jq '[.tasks[] | select(.source != "tasks.md")] | length' <<<"$j")" -gt 0 ]] || die "$slug has no plan with a ## Task index: run $(ka_get AGENT_PLANNER) during prep"
@@ -521,7 +482,17 @@ cmd_init() {
     pins=$(hw_plan_pins "$slug" "$(jq -r --arg s "$slug" '.[$s] // empty' <<<"$ships")" 2>&1) || die "refused: $slug: $pins"
     # A process substitution, not --argjson: one argument holds 128 KiB at most.
     pinned=$(jq -Rnc --arg s "$slug" --slurpfile p <(printf '%s' "$pinned") '$p[0] + [inputs | select(. != "") | split("\t") | {slug: $s, file: .[0], task: .[1], change: .[2]}]' <<<"$pins") || die "$slug: couldn't read the pinned locked edits"
-    hw_unmerged_done "$slug" "$j" "$(jq -r --arg s "$slug" '.[$s] // empty' <<<"$ships")" "$(jq -r --arg s "$slug" '.[$s] // empty' <<<"$froms")" "$(jq -r '.name // empty' <<<"$campaign")"
+    # A done task whose branch isn't in the start would be missing from a new ship branch (FB-3).
+    unmerged=$(ow_unmerged "$slug" "$j" "$(jq -r --arg s "$slug" --arg p "$PREFIX" '.[$s] // "\($p)\($s)"' <<<"$ships")" \
+      "$(jq -r --arg s "$slug" '.[$s] // empty' <<<"$froms")" "$(jq -r '.name // empty' <<<"$campaign")")
+    case $? in
+      0) ;;
+      1) die "$slug has a done task whose branch isn't merged into where this run starts, so a new ship branch would lack its code:
+$unmerged
+Either merge the branch into the start (git merge <branch>), or start the run on a branch that holds it: hawthorne init $slug --from <a branch that holds it>
+A branch squash-merged or rebased into the start counts as merged, unless the code it changed was changed again since: then rename or delete the branch, or give --campaign <campaign>/<stage> when a merged stage of that campaign holds it." ;;
+      *) die "can't tell whether $slug's done tasks are merged into where this run starts, so nothing was written:"$'\n'"$unmerged" ;;
+    esac
     local o; o=$(jq -c --arg s "$slug" '.[$s] // null' <<<"$only")
     [[ "$o" == null ]] || for a in $(jq -r '.[]' <<<"$o"); do
       jq -e --arg i "$a" 'any(.tasks[]; .id == $i)' <<<"$j" >/dev/null || die "--only: $slug has no task $a"
@@ -541,6 +512,16 @@ cmd_init() {
             finished: false, verify_line: null, evidence: null, level: null, change_report: null, partial: false}]' <<<"$specs")
   done
 
+  # Every spec at once, before anything is written.
+  local mode=hawthorne camp="" stage="" owned line
+  local -a claims=()
+  if [[ "$campaign" != null ]]; then mode=moab; camp=$(jq -r .name <<<"$campaign"); stage=$(jq -r .stage <<<"$campaign"); fi
+  mapfile -t claims < <(jq -r '.[] | .slug, .ship, (.from // "")' <<<"$specs")
+  # mapfile hides jq's status, and a list cut at a whole spec would leave the others unclaimed.
+  (( ${#claims[@]} == 3 * ${#slugs[@]} )) || die "couldn't list this run's specs, so nothing was written"
+  owned=$(hw_kit _owner check "$mode" "" "$camp" "$stage" "${claims[@]}") \
+    || die "this run can't take its specs, so nothing was written:"$'\n'"$owned"
+
   local id now; now=$(hw_now); id=$(jq -rn --argjson t "$now" '$t | strftime("%Y%m%dT%H%M%SZ")')
   RUN=$id; RUN_JSON="$HW_DIR/run-$RUN.json"; RUN_MD="$HW_DIR/run-$RUN.md"
   [[ ! -e "$RUN_JSON" ]] || die "a run called $RUN already exists"
@@ -551,8 +532,14 @@ cmd_init() {
      budget_seconds: $secs, used_seconds: 0, retries: $retries, max_usd: $max, spent_usd: 0, heartbeat_seconds: $hb, delegation: $deleg,
      specs: $specs, tasks: $tasks, pinned: $pinned[0], decisions: [], stop_reason: null, stop_detail: null, finished_at: null, segment_started: null,
      session: null, restarts: 0, safety: null, log: [{at: $at, text: "run created"}]}' > "$RUN_JSON" || { rm -f "$RUN_JSON"; die "couldn't write $RUN_JSON"; }
-  printf '%s\n' "$RUN" > "$HW_DIR/current"
+  # `current` moves only after the claim: moved first, a run that has one of these specs would read as stopped to the claim's own check.
+  owned=$(hw_kit _owner claim "$mode" "$RUN" "$camp" "$stage" "${claims[@]}" 2>&1) \
+    || { rm -f "$RUN_JSON" "$RUN_MD"; die "couldn't record this run as its specs' owner, so there is no run:"$'\n'"$owned"; }
+  # Without `current` no command finds this run, though its specs' records name it; any mode can take them back.
+  printf '%s\n' "$RUN" > "$HW_DIR/current" || { rm -f "$RUN_JSON" "$RUN_MD"; die "couldn't write $HW_DIR/current, so there is no run"; }
   hw_render
+  # Only the notes: the rest of init's stdout is compared byte for byte.
+  while IFS= read -r line; do [[ "$line" != "note: "* ]] || say "$line"; done <<<"$owned"
   say "run $RUN: $(jq '.tasks | length' "$RUN_JSON") tasks, $(jq '[.tasks[] | select(.status == "parked")] | length' "$RUN_JSON") already waiting on a decision"
   say "run file: ${RUN_MD#"$MAIN"/}"
   hw_warn_notifier
@@ -627,6 +614,14 @@ cmd_next() {
       st_update '.stop_reason = $r | note("stopping: \($r)")' --arg r "$reason"
       if (( clamped )) && [[ "$reason" == other ]]; then st_update 'note("the stop file held an unknown reason; read as other")'; fi
     fi
+  fi
+  # A plain ship branch's line is compared byte for byte, so only a stage's branch gets the key (D-7 B).
+  local nx_slug nx_ship nx_path
+  nx_slug=$(jq -r 'select(.action == "spec" and .complete) | .spec' <<<"$out") || die "couldn't read the next step"
+  nx_ship=$(jq -r 'select(.action == "spec" and .complete) | .ship // empty' <<<"$out") || die "couldn't read the next step"
+  if [[ -n "$nx_ship" && "$nx_ship" != "$PREFIX$nx_slug" ]]; then
+    nx_path=$(hw_review_path "$nx_slug" "$nx_ship" | hw_clean) || die "couldn't work out the review's path"
+    out=$(jq -c --arg p "$nx_path" '.review = $p' <<<"$out") || die "couldn't add the review's path"
   fi
   printf '%s\n' "$out"
 }
@@ -963,7 +958,7 @@ hw_review_path() {
   local l p first="" f; l=$(jq -r '.links.review // empty' "$MAIN/.agent/status/$1.json" 2>/dev/null)
   [[ -n "$l" ]] && { printf '%s\n' "$l"; return; }
   while IFS= read -r p; do
-    p=${p//\{slug\}/$1}; p=${p//\{branch\}/$2}; first=${first:-$p}
+    p=${p//\{slug\}/"$1"}; p=${p//\{branch\}/"$2"}; first=${first:-$p}
     f=$p; [[ "$f" == /* ]] || f="$MAIN/$f"
     [[ -e "$f" ]] && { printf '%s\n' "$p"; return; }
   done < <(ka_get REVIEW_PATHS)
@@ -1022,7 +1017,7 @@ cmd_spec() {
   grep -Eq -- "$(ka_get VERIFY_LINE_REGEX)" <<<"$line" || die "--verify-line must be $VC's summary line, pasted"
   # A review that doesn't approve refuses the first call (D-1): the lead gets one chance to fix and re-review, then the
   # spec finishes as not ready, so a review that never approves can't hold up a run.
-  local scoped notready=false verdict="" rpath="" ship rfile shown
+  local scoped notready=false verdict="" rpath="" ship rfile shown nofile=false
   scoped=$(st -r --arg s "$slug" '.specs[] | select(.slug == $s) | .scoped // false')
   if [[ "$partial" == false ]]; then
     ship=$(st -r --arg s "$slug" '.specs[] | select(.slug == $s) | .ship // empty'); ship=${ship:-$PREFIX$slug}
@@ -1046,7 +1041,8 @@ cmd_spec() {
           fi ;;
       esac
     else
-      say "No review found for $slug (looked for $rpath), so it's finished without one."
+      nofile=true
+      say "No review found for $slug (looked for ${rpath//[[:cntrl:]]/ }), so it's finished without one."
     fi
   fi
   # The change report is rewritten for each spec, so each one is kept with the run.
@@ -1056,9 +1052,10 @@ cmd_spec() {
     level=$(head -n1 "$src" | jq -Rs --arg re "$(ka_get RISK_LEVEL_REGEX)" 'sub("\\s+$"; "") | (match($re) | .captures[0].string) // null' 2>/dev/null) || level=null
     [[ -n "$level" ]] || level=null
   fi
-  st_update '.specs |= map(if .slug == $s then .finished = true | .verify_line = $l | .evidence = (if $e == "" then null else $e end) | .level = $v | .change_report = (if $k == "" then null else $k end) | .partial = $p | del(.not_ready) | if $nr then .not_ready = {verdict: $rv, path: $rp} else . end else . end) | note("\($s) wrapped up: \($l)")' \
+  # A missing review sits beside .specs, not in the spec's record, which is compared whole.
+  st_update '.specs |= map(if .slug == $s then .finished = true | .verify_line = $l | .evidence = (if $e == "" then null else $e end) | .level = $v | .change_report = (if $k == "" then null else $k end) | .partial = $p | del(.not_ready) | if $nr then .not_ready = {verdict: $rv, path: $rp} else . end else . end) | (if $nf then .reviews_missing[$s] = $rp else del(.reviews_missing[$s]?) end) | note("\($s) wrapped up: \($l)")' \
     --arg s "$slug" --arg l "$line" --arg e "$ev" --argjson v "$level" --arg k "$keep" --argjson p "$partial" \
-    --argjson nr "$notready" --arg rv "$verdict" --arg rp "$rpath"
+    --argjson nr "$notready" --arg rv "$verdict" --arg rp "$rpath" --argjson nf "$nofile"
   # The whole spec went through review and the verifier: its status moves on with it, or kit-status still says
   # "integrate, then review" in the morning. A partial run, or a campaign stage covering some tasks, isn't finished.
   if [[ "$partial" == false && "$scoped" != true ]]; then

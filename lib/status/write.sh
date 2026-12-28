@@ -158,7 +158,15 @@ set_task() {
     start|done|unblock|reset) ;;
     *) die "unknown task action '$action' (start, done, block, unblock, reset)" ;;
   esac
-  store_update "$slug" set '
+  local claim=false notes=""
+  # In a run the owner is init's to set (R4). Claim and start are one write, so a refusal changes nothing.
+  if [[ "$action" == start && -z "${HAWTHORNE_RUN:-}${KIT_STATUS_FROM_HAWTHORNE:-}" ]]; then
+    notes=$(ow_check "$slug" "$(status_file "$slug")" attended "$PREFIX$slug" "") \
+      || die "$slug can't be taken by this session, so nothing was changed:"$'\n'"$notes"
+    claim=true
+  fi
+  store_update "$slug" set "$OWNER_JQ"'
+    (if $claim == "true" and .owner.mode != "attended" then take({mode: "attended", branch: $ship}) else . end) |
     .tasks |= map(if .id != $id then . else
         (if $owner != "" then .owner = $owner else . end) | (if $branch != "" then .branch = $branch else . end)
         | if $action == "start" then .status = "in_progress" | .started = $at | .finished = null | .reason = null
@@ -169,8 +177,55 @@ set_task() {
       end)
     | (if $action == "start" and (.phase == "approved" or .phase == "planned") then .phase = "in-progress" | hist({what: "phase", to: "in-progress"}) else . end)
     | hist({what: "task", id: $id, action: $action})' \
-    --arg id "$id" --arg action "$action" --arg owner "$owner" --arg branch "$branch" --arg reason "$reason" --arg at "$at"
+    --arg id "$id" --arg action "$action" --arg owner "$owner" --arg branch "$branch" --arg reason "$reason" --arg at "$at" \
+    --arg claim "$claim" --arg ship "$PREFIX$slug"
+  [[ "$claim" == false ]] || rm -f "$CTX/owner-branch-$slug"  # owner_branch's cache (store.sh)
+  [[ -z "$notes" ]] || printf '%s\n' "$notes"
   echo "$slug: $id $action"
+}
+
+# ---- The owner record: which mode has a spec (lib/owner.sh says who may take it) ----------------
+# A record that is already as asked stays, with its time; history gets an entry only when the mode changes.
+OWNER_JQ='def take($o): (.owner.mode // null) as $was
+  | if ((.owner // {}) | del(.since)) == $o then . else .owner = ($o + {since: $now})
+    | if $was == $o.mode then . else hist({what: "owner", from: $was, to: $o.mode}) end end; '
+
+# `_owner check|claim <mode> <run id> <campaign> <stage> (<slug> <ship> <from>)...`, for hawthorne init: check writes
+# nothing and takes no lock; claim records every spec or none.
+cmd_owner() {
+  local what=${1:-} mode=${2:-} run=${3:-} camp=${4:-} stage=${5:-} i s lines="" out rc worst=0
+  local use="usage: _owner check|claim <mode> <run id> <campaign> <stage> (<slug> <ship> <from>)..."
+  local -a a=() did=()
+  [[ -n "${KIT_STATUS_FROM_HAWTHORNE:-}" ]] || die "_owner is hawthorne init's"
+  [[ "$what" == check || "$what" == claim ]] || die "$use"
+  (( $# >= 8 && ($# - 5) % 3 == 0 )) || die "$use"
+  case "$mode" in hawthorne) ;; moab) [[ -n "$camp" && -n "$stage" ]] || die "$use" ;; *) die "$use" ;; esac
+  [[ "$what" == check || -n "$run" ]] || die "$use"
+  shift 5; a=("$@")
+  for (( i = 0; i < ${#a[@]}; i += 3 )); do
+    check_slug "${a[i]}"; [[ -n "${a[i + 1]}" ]] || die "$use"; store_load "${a[i]}" >/dev/null
+  done
+  [[ "$what" == check ]] || require_writable
+  for (( i = 0; i < ${#a[@]}; i += 3 )); do
+    out=$(ow_check "${a[i]}" "$(status_file "${a[i]}")" "$mode" "${a[i + 1]}" "${a[i + 2]}" "$camp"); rc=$?
+    [[ -z "$out" ]] || lines+="$out"$'\n'
+    (( rc <= worst )) || worst=$rc
+  done
+  if [[ "$what" == check ]]; then printf '%s' "$lines"; exit "$worst"; fi
+  (( worst == 0 )) || die "nothing was claimed:"$'\n'"$lines"
+  for (( i = 0; i < ${#a[@]}; i += 3 )); do cp "$(status_file "${a[i]}")" "$CTX/keep-${a[i]}" || die "can't copy the status files, so nothing was claimed"; done
+  for (( i = 0; i < ${#a[@]}; i += 3 )); do
+    # A subshell, because a failed write exits and the specs already written have to be put back.
+    if (store_update "${a[i]}" hawthorne "$OWNER_JQ"'take({mode: $mode, run: $run}
+          + (if $mode == "moab" then {campaign: $camp, stage: $stage} else {} end) + {branch: $ship})' \
+        --arg mode "$mode" --arg run "$run" --arg camp "$camp" --arg stage "$stage" --arg ship "${a[i + 1]}"); then did+=("${a[i]}")
+    else
+      for s in "${did[@]}"; do (store_write "$s" "$CTX/keep-$s") || say_err "couldn't put back $(status_file "$s")"; done
+      die "couldn't record the owner of ${a[i]}, so nothing was claimed"
+    fi
+  done
+  printf '%s' "$lines"
+  for (( i = 0; i < ${#a[@]}; i += 3 )); do rm -f "$CTX/owner-branch-${a[i]}"; echo "${a[i]}: owned by $mode on ${a[i + 1]}"; done
 }
 cmd_set() {
   local slug=${1:-} what=${2:-}

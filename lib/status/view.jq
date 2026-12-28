@@ -105,7 +105,8 @@ def auto_done($s):
     elif ($dw | startswith("deployed:")) then (([($s.history // [])[] | select(.what == "deployed" and .stage == $dw[9:]) | .at] | first) // $s.deployed[$dw[9:]].at // null)
     else
       ($dw | phase_rank) as $rp
-      | ([($s.history // [])[] | . as $h | ($h.to // (if $h.what == "deployed" then "deployed" else null end)) as $to
+      # An owner entry's `to` is a mode, not a phase.
+      | ([($s.history // [])[] | select(.what != "owner") | . as $h | ($h.to // (if $h.what == "deployed" then "deployed" else null end)) as $to
           | select($to != null and $to != "closed" and ($to | phase_rank) >= $rp) | $h.at] | first) as $at
       | if $dw == "closed" then (if $s.phase == "closed" then ([($s.history // [])[] | select(.to == "closed") | .at] | first) else null end)
         elif $at == null then null
@@ -211,6 +212,28 @@ def next_action($s; $open; $theirs; $tasks; $ready; $rows; $files; $review; $evi
          else {owner: "you", action: "deploy, then kit-status mark \($slug) deployed <stage>; or kit-status mark \($slug) closed", plain: "Deploy it."} end)
     else {owner: "agent", action: "/\($names.ship) \($slug)", plain: "Continue the work."} end;
 
+# R7: the input is next_action's step; $state is ow_run_state's word (lib/owner.sh), "" when no run has the spec. A
+# campaign's stage starts and resumes only through moab, because hawthorne refuses it.
+def owner_step($s; $state):
+  . as $base
+  | ($s.owner | if type == "object" then . else {} end) as $o
+  | ($o.mode == "moab" and ($o.campaign | type) == "string") as $moab
+  | if $state == "live" then
+      {owner: "nobody",
+       action: ((if $moab then "stage \($o.stage // "?") of the campaign \($o.campaign)" else "run \($o.run)" end) + " is working on it, nothing to start"),
+       plain: "An unattended run is working on it."}
+    elif $base.owner != "agent" or ($o.mode == "moab" and ($moab | not)) then $base
+    elif $state == "prepared" then
+      {owner: "you", action: (if $moab then "moab start \($o.campaign)" else "hawthorne start (run \($o.run) is prepared)" end),
+       plain: "Start the unattended run that is prepared."}
+    elif $state == "stopped" then
+      {owner: "you", action: (if $moab then "moab resume \($o.campaign)" else "hawthorne resume \($o.run)" end),
+       plain: "Resume the unattended run that was stopped."}
+    elif $state == "finished" then
+      {owner: "you", action: (if $moab then "/moab checkin \($o.campaign)" else "/hawthorne prep \($s.slug)" end),
+       plain: "Go through what the last unattended run left, and plan the rest."}
+    else $base end;
+
 # ---- The view ------------------------------------------------------------------------------------
 def view:
   . as $i | $i.status as $s
@@ -265,7 +288,8 @@ def view:
       active: (if $s.phase == "closed" then false
                elif ($s.phase == "merged" or $s.phase == "deployed") and ($s.stages | length) > 0 and (($s.stages - ($s.deployed | keys)) | length) == 0 then false
                else true end),
-      next: next_action($s; ($open | map(select(.ask == null))); ($open | map(select(.ask != null))); $tasks; $ready; $rows; $i.files; $i.review; $i.evidence; $i.names),
+      next: (next_action($s; ($open | map(select(.ask == null))); ($open | map(select(.ask != null))); $tasks; $ready; $rows; $i.files; $i.review; $i.evidence; $i.names)
+        | owner_step($s; $i.run_state)),
       review: $i.review, evidence: $i.evidence, files: $i.files, metrics_rows: $i.metrics_rows
     }
   # The caveat after `READY —` in the evidence; the key is there only when there is one (the fixtures pin the view's keys).
