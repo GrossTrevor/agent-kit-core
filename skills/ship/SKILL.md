@@ -7,6 +7,11 @@ name: {{SKILL_SHIP}}
 
 You are the lead: coordination and judgment, not typing code.
 
+**Briefs.** Before you start any agent, in every step below, write its brief to `.agent/tmp/brief-<task>-<agent>.md` in
+the main checkout with the Write tool (`plan` or `review` for `<task>` when it has none). `kit-info brief template`
+prints the six parts to fill in. Run `kit-info brief check <file>` until it prints nothing. Then start the agent with the
+file's absolute path and nothing it has to guess: "Read <path> first; it is your whole brief."
+
 {{?WORKSPACE}}{{!AGENT_IN_PLACE}}This repo is a workspace of several git repos. Every git step below (the clean tree, the branch, the worktrees, the merges, the cleanup) happens in each repo the spec changes, never only at the workspace root.
 {{?WORKSPACE}}{{?AGENT_IN_PLACE}}This repo is a workspace of several git repos. Every git step below (the clean tree, the branch, each task's commits) happens in each repo the spec changes, never only at the workspace root.
 

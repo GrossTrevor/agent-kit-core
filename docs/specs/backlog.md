@@ -3077,3 +3077,67 @@ Left out of core-0-10-0-briefs by its D-3 A. The planner reports how many tasks 
 - **Revisit when:** none
 
 In this repo, `.kit/verify.env` sets PROTECTED_TESTS to `tests/test-*.sh` and three named scripts, which replaces the built-in `tests/*`. So the test guard doesn't stop an agent from editing `tests/fixtures/render-0.4.0.sha256` (or any other fixture), although AGENTS.md calls the fixtures locked. Only the plan's and the brief's words, and the lead's diff check, hold it today. Found by the core-0-10-0-briefs planner (2026-12-28). Possible fix: add `tests/fixtures/*.sha256` to PROTECTED_TESTS, the user's edit. Check first that no planned task needs an unlisted fixture edit, since mocks stay editable on purpose (core-workflow D-1).
+
+### B-359: Pinned source flag: a source with a tab in its name is dropped or garbled
+- **Kind:** follow-up · **Size:** S · **Target:** none
+- **Status:** open · **Filed:** 2026-12-28 by lead
+- **Source:** core-0-10-0-briefs review
+- **Revisit when:** none
+
+For an owned source whose own name holds a tab, `hawthorne questions` drops the pinned source flag (`lib/hawthorne/run.sh`, the `NF == 3` filter in `cmd_questions`), and `kit-status --check` prints the names cut in the wrong place (`lib/status/check.sh`, `check_tasks`). Both read tab-separated rows. Found by reviews r2 and r3 of core-0-10-0-briefs. No ordinary repo has such a name.
+
+### B-360: kit-info result-check prints control characters of a file name as they are
+- **Kind:** follow-up · **Size:** S · **Target:** none
+- **Status:** open · **Filed:** 2026-12-28 by lead
+- **Source:** core-0-10-0-briefs review
+- **Revisit when:** none
+
+`kit-info result-check <file>` prints the file's name as it is in its errors, terminal escapes and newlines included. `kit-info brief check` had the same fault and now replaces control characters (`ab_die` in `lib/brief.sh`), so the same replacement would do. Found by review r1 of core-0-10-0-briefs and run again in r3.
+
+### B-361: questions and --check could say that the pinned locked edits table is refused
+- **Kind:** idea · **Size:** S · **Target:** none
+- **Status:** open · **Filed:** 2026-12-28 by lead
+- **Source:** core-0-10-0-briefs review
+- **Revisit when:** none
+
+When `pp_table` refuses the plan's `## Pinned locked edits` table, `hawthorne questions` and `kit-status --check` treat it as an empty one. Every pinned file is then flagged as not pinned, with no word that the table was refused. Only init names the bad row. Saying so would save the planner a search. From review r1 of core-0-10-0-briefs.
+
+### B-362: kit-info brief check counts a heading in an HTML comment as a part
+- **Kind:** limit · **Size:** S · **Target:** none
+- **Status:** open · **Filed:** 2026-12-28 by lead
+- **Source:** core-0-10-0-briefs review
+- **Revisit when:** none
+
+`kit-info brief check` reads structure by lines. It counts a heading inside an HTML comment as a part, and a bare `###` followed by a form feed as content. Both are named in core-0-10-0-briefs' release notes. Reviews r1 to r3.
+
+### B-363: A sum file with a tab or newline in its name stops the pinned source check, unnamed
+- **Kind:** limit · **Size:** S · **Target:** none
+- **Status:** open · **Filed:** 2026-12-28 by lead
+- **Source:** core-0-10-0-briefs review
+- **Revisit when:** none
+
+One locked file that holds a sum line and has a tab or a newline in its name replaces the whole spec's pinned source flags with a line that the check didn't run. That is on purpose (`pp_sum_files` in `lib/plan-pins.sh`), but the message doesn't name the file. From review r3 of core-0-10-0-briefs.
+
+### B-364: tests/run.sh: a shellcheck slice killed for memory fails with no reason given
+- **Kind:** follow-up · **Size:** S · **Target:** none
+- **Status:** open · **Filed:** 2026-12-28 by lead
+- **Source:** core-0-10-0 S4 night
+- **Revisit when:** none
+
+In S4 of core-0-10-0, on a machine with 8.6 GB and its swap full, the kernel killed one of the eight shellcheck slices that `tests/run.sh` starts at once, while an agent ran the whole shellcheck list beside it. The killed process held about 2 GB. The run then said `not ok - shellcheck` with empty lines and no word about the kill. A full rerun of about 50 minutes was needed. Possible fix: run fewer slices at once, each with fewer files, when little memory is free, and name a slice that died from a signal. In small slices of 12 files, four at once, the whole list took 2 min 20 s.
+
+### B-365: Eval task brief-ask counts a superseded draft as decided
+- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-28 by check-in
+- **Source:** core-0-10-0-briefs sweep, 2026-12-28
+- **Revisit when:** none
+
+In the briefs-0.10.0 sweep, brief-ask try 2 failed the check `decided`. The session had filed D-2, then replaced its own draft with D-3 through `decision add --supersedes D-2`, and D-3 was still open for the user. `tools/eval/tasks/brief-ask/grade.sh` counts any new entry whose status isn't `open` as decided, a superseded one included. Accept a superseded entry when the entry that replaces it is new and open. The tasks were frozen until the campaign's last comparison, which was this sweep; a change here means a new baseline before the next one.
+
+### B-366: Hide the spec and verify skills from the slash menu
+- **Kind:** idea · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-28 by check-in
+- **Source:** core-0-10-0-modes D-2
+- **Revisit when:** none
+
+INBOX-2 section 8 proposed `user-invocable: false` for the stage skills, so that the user only picks a run mode. core-0-10-0-modes D-2 A (the user, 2026-12-28) hides nothing in 0.10.0: the front doors arrive first. Decide it again once they have been used for a release. Hiding saves no tokens.

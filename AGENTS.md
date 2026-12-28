@@ -33,7 +33,7 @@ and how to release it are in README.md; the adapter contract is ADAPTER.md.
   or `SKILL_*` key also needs a row under MIGRATION.md's "Renamed commands" (marked when it isn't a rename):
   `tests/test-migration.sh` treats every such key as a renamed command.
 - Each `bin/` script's header comment doubles as its `--help` (`sed -n`: `hawthorne` `2,30`, `kit-status` `2,45`,
-  `kit-info` `3,39`, `kit-metrics` `3,18`, `moab` `2,24`, `agent-verify` `3,20`). Adjust the range when the header changes length.
+  `kit-info` `3,41`, `kit-metrics` `3,18`, `moab` `2,24`, `agent-verify` `3,20`). Adjust the range when the header changes length.
 - **`kit-info tidy` (`lib/tidy.sh`) is read-only:** it writes nothing in any repo, and its `--script` output is the user's
   to read and run, never an agent's.
 - **A review's fix round gets its own review** before the merge when it touches a guard, a hook or the installer.
@@ -137,6 +137,9 @@ and `report.sh` the morning report. `policy.sh` says what a run may never do, an
   never a retry in another form, and the committed tests are how it exercises a guard. Start each review beside
   `full`, and run `full` once per reviewed head. A locked edit that is red until a task lands fails every `fast`
   before it, so that task goes first.
+- **Briefs** (D-1 of core-0-10-0-briefs): `kit-info brief template` prints the six parts, and `kit-info brief check <file>`
+  checks their structure, not their sense. The pinned source flag (`pp_unflagged_sources`, `lib/plan-pins.sh`) also
+  counts the built-in test globs, because this repo's `PROTECTED_TESTS` leaves `tests/fixtures/` out.
 - **The lead never `cd`s into an agent's worktree** in a command of its own: the session's directory moves there, and
   `hawthorne` and `moab` then refuse to record (S9 lost its first lead session to it).
 - **A run-file field the lead can write never reaches bash arithmetic or a `test -gt`** in the supervisor, the hooks
