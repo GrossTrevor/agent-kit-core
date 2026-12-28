@@ -17,6 +17,7 @@
 # core-0-8-1 T3 and T6 added --why-file to the moab skill (B-123) and the second opinion's 10-minute bound to the reviewer, decide and formal-model sources (B-95), so those eight sums are updated.
 # core-0-8-2 T3 added the second review and the not-ready finish to the hawthorne skill (B-134) and squash merges to the moab skill (B-133), so those four sums are updated.
 # core-0-9-0-approve (C-39, R24) added the checkpoint action to the hawthorne skill, so those two sums are updated.
+# core-0-10-0-briefs added the checked agent briefs to the hawthorne skill (IB-13), so those two sums are updated (the user's, D-2 A).
 # release-0-9-0 D-1 A applied core-0-9-0-report D-2 A's run notes, wip branches and action-script text to the hawthorne skill, so those two sums are updated.
 # core-0-9-0-notify (FB-5) changed the spec skill's approval line, so those two sums are updated (the user's, D-3 A).
 # core-0-9-0-fixes (B-137, D-1 A) changed the default SECOND_OPINION_ASK_CMD and the web mock's value with it, so the reviewer, decide and formal-model sums are updated on both mocks (the user's).
@@ -29,7 +30,7 @@ d250753bbe1390a6a5fcf5ed3b004d8b22cbd4d4391d52c028591e14a8d5dd40  web/agents/imp
 fcdce663282a9c18b00bbd683371700b2ecd6ac0a068533cfe028ecc1dc0e072  web/agents/verifier.md
 6accfd4e5c9ad12afc6108026cdd14bc45d11de4fe309b24a653babc3e4f6f57  web/skills/decide/SKILL.md
 3005d99fb80b188c7486b3fd888b2b2f0fc45d28c3fce25f5e58270e17f48c66  web/skills/formal-model/SKILL.md
-f694fa31da9c4abda5649260eaf48b5d49caca4242cc4b522e06e90c3b849471  web/skills/hawthorne/SKILL.md
+50bd69bc713373712eb92c727da86b2f4d029298ee665c549b81dc735e126a21  web/skills/hawthorne/SKILL.md
 75b6df5cfc46ea4418a808951cf2da140ac86d169208ce57d0a302e224c30240  web/skills/moab/SKILL.md
 4151dc13d97d7c96835bd891c0cf3dcb6f90b2c9c184c9d272f21a9284e89631  web/skills/onboard/SKILL.md
 26bc68556c77424e6b684ec492f13d10e6acbbc753ee9499ee4e1898cc000e06  web/skills/ship/SKILL.md
@@ -43,7 +44,7 @@ bd728640dfdca9f37f1d26938647ca0abe34d220694a40218350b8188a91ab26  workspace/agen
 e3e0b1a1704d3539f8e899526ae86fbf8fb94719011573bfbcc6854ae6df602f  workspace/agents/verifier.md
 40225e03b0b50f54382fc4f6b4c84ebb4102948c9f9a52c0e0c01953e325988c  workspace/skills/decide/SKILL.md
 d066061c53fd11859fa7f64f295202b66c06eafb611dff4a069310ee5868f070  workspace/skills/formal-model/SKILL.md
-585545b6660e613662682c4d467138aff629389cf2836c089bca685bb8d46feb  workspace/skills/hawthorne/SKILL.md
+3a73a3dac4be6090bc1b3c246373c5107a180499ecfd81bcb6bb096ad7623850  workspace/skills/hawthorne/SKILL.md
 87fccd8ea3ea052f10f0533439b240ad8e91fec33a0f7912eaaa176150efcc75  workspace/skills/moab/SKILL.md
 db06515f5ea92100ab42b3a7aec7cf526349cf0047f5f8edb3d41a3a0944f2ef  workspace/skills/onboard/SKILL.md
 5c47893017f487b9a384b68af42185de4694ac98c13db5bdc09cc04c4d98e0a2  workspace/skills/ship/SKILL.md

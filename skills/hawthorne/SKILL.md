@@ -10,6 +10,12 @@ at `prep`, the user is there and you ask the user things. At `run` and `resume`,
 The `hawthorne` script owns the state. Rules that matter (retry limits, stop conditions, what can be decided, what can
 be allowed) are enforced there and in hooks, so read what it prints and do what it says. Never edit `.agent/hawthorne/`.
 
+**Briefs.** Before you start any agent, in any phase, a planner's, a review's and a fix round's included, write its brief to
+`.agent/tmp/brief-<spec>-<task>-<agent>.md` in the main checkout with the Write tool (`plan` or `review` for `<task>` when
+it has none). `kit-info brief template` prints the six parts to fill in. Run `kit-info brief check <file>` until it prints
+nothing. Then start the agent with the file's absolute path and nothing it has to guess: "Read <path> first; it is your
+whole brief."
+
 ---
 ## /hawthorne prep <slug...>
 Interactive, about ten minutes, on the base branch. Goal: nothing is left to ask at 3am.
@@ -118,7 +124,7 @@ It prints JSON, with an `action`:
 {{?WORKSPACE}}   (`git -C <repo> ...`), and in each repo a task touches. `hawthorne task ... done` finds the branch in whichever repo has it.
 2. `hawthorne task <spec> <task> start`.
 3. Read the task in `plan.md`. Unless the plan says its tests are already committed, run `{{AGENT_TEST_WRITER}}` for it, then
-   `{{AGENT_IMPLEMENTER}}`, each in the foreground. If `resuming` is true, look at what's on its branch first.
+   `{{AGENT_IMPLEMENTER}}`, each in the foreground, each from a checked brief (**Briefs**, above). If `resuming` is true, look at what's on its branch first.
 {{?SPECS_UNTRACKED}}   Each spawn brief names the spec by its absolute path: the main checkout's `{{SPECS_DIR}}/<spec>/`.
 {{?AGENT_IN_PLACE}}   Both run in place, one at a time: in the main checkout of each repo the task changes, on `<ship>`, never in a
 {{?AGENT_IN_PLACE}}   worktree. `{{AGENT_TEST_WRITER}}` commits `test(<task>)` on `<ship>` before `{{AGENT_IMPLEMENTER}}` starts, so
