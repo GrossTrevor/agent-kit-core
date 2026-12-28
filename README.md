@@ -22,7 +22,10 @@ What it holds:
 - **The pipeline** (`agents/`, `skills/{spec,ship,verify,onboard,formal-model}/`, `rules/WORKFLOW-RULES.md`): the five
   agents, the five skills (the pipeline skill is installed as `/overstreet`
   unless the kit's `SKILL_SHIP` says otherwise) and the workflow rules, as templates a kit renders with its adapter.
-- **kit-info** (`bin/kit-info`): the adapter's keys, health checks and credential checks.
+- **kit-info** (`bin/kit-info`): the adapter's keys, health checks and credential checks; `kit-info brief template`
+  prints the six parts of an agent's brief and `kit-info brief check <file>` refuses one with a part missing or unfilled.
+- **Pinned sources**: `hawthorne questions` and `kit-status --check` name a task that owns a file whose sum a locked file
+  holds, when no `## Pinned locked edits` row in plan.md pins that sum to it.
 - **Core rules** (`rules/CORE-RULES.md`): truthfulness, decision briefs, unattended runs and status, for every kit.
 
 ## Layout
@@ -34,7 +37,7 @@ hooks/      the run's two hooks: the gate (PermissionRequest) and the guard (Pre
             kit-*.sh  the kit's hooks (Bash guard, test guard, Stop gate, pass recorder, format-and-lint, action-notify)
             kit-format-and-lint.sh  formats and lints a file after an edit
             kit-hooks.json  their registry
-lib/        adapter.sh  common.sh  steps.sh  redact.sh  kit-common.sh  kit-rules.sh  slots.sh  plan-pins.sh  slots/  hawthorne/  status/  metrics/  moab/  result/
+lib/        adapter.sh  common.sh  steps.sh  redact.sh  kit-common.sh  kit-rules.sh  slots.sh  plan-pins.sh  brief.sh  slots/  hawthorne/  status/  metrics/  moab/  result/
             verify/  the agent-verify modes   stacks/  one module per language stack
             install/  the installer's steps (place, hooks, settings, rules block, tools)
 agents/     planner.md  test-writer.md  implementer.md  reviewer.md  verifier.md  (templates)
@@ -42,6 +45,7 @@ skills/     hawthorne/  moab/  decide/  status/  spec/  ship/  verify/  onboard/
             (templates, rendered by the kit's installer)
 rules/      CORE-RULES.md  WORKFLOW-RULES.md      (templates)
 templates/  morning-actions.txt (the default)  campaign.md (what /moab plan starts from)
+            agent-brief.md (what kit-info brief template prints)
             settings.json  the core's settings layer   repo/  what kit-enable writes (AGENTS.md, CLAUDE.md, pre-commit)
 tests/      run.sh, the contract tests, two mock kits (mocks/web, mocks/workspace) and a stub lead
 tools/      make-release.sh  release-check.sh  sync-core.sh  core-check.sh
