@@ -2,7 +2,14 @@
 # `kit-info brief`: an agent's brief, as a template and a check of its structure (design: "The brief", "The check").
 # A brief is untrusted text: never sourced, expanded or printed. Every line of output names a part from this file's list.
 
-ab_die() { printf 'kit-info: brief: %s\n' "$*" >&2; return 2; }
+ab_die() {
+  # A file's name is as untrusted as its text. C keeps UTF-8 bytes; the second pattern is the two-byte C1 controls.
+  local LC_ALL=C _ab_msg="$*"
+  _ab_msg=${_ab_msg//[[:cntrl:]]/?}
+  _ab_msg=${_ab_msg//$'\302'[$'\200'-$'\237']/?}
+  printf 'kit-info: brief: %s\n' "$_ab_msg" >&2
+  return 2
+}
 
 # The template on stdin, a \001 line, then the brief. The closing `end` tells a finished run from a cut or silent one.
 ab_parts() {
@@ -13,7 +20,8 @@ ab_parts() {
     !brief && $0 == "\001" { brief = 1; next }
     !brief { if ($0 ~ /^<.*>$/) { hold[$0] = 1; holds++ }; next }
     {
-      if (cur && ($0 in hold)) held[cur] = 1
+      bare = $0; gsub(/^[[:space:]]+|[[:space:]]+$/, "", bare)
+      if (cur && (bare in hold)) held[cur] = 1
       mark = ""
       if (match($0, /^[ \t]*(```+|~~~+)/)) {
         mark = substr($0, 1, RLENGTH); sub(/^[ \t]*/, "", mark)
@@ -22,7 +30,7 @@ ab_parts() {
     }
     fence != "" {
       if (mark != "" && rest == "" && index(mark, fence) == 1) fence = ""
-      else if ($0 != "") full = 1
+      else if (bare != "") full = 1
       next
     }
     mark != "" && !(mark ~ /^`/ && index(rest, "`")) { fence = mark; next }
@@ -31,7 +39,7 @@ ab_parts() {
       for (i = 1; i <= n; i++) if (tolower($0) == "## " tolower(name[i])) { cur = i; seen[i]++; full = 0 }
       next
     }
-    $0 != "" && $0 !~ /^ ? ? ?##*([ \t]|$)/ { full = 1 }
+    bare != "" && $0 !~ /^ ? ? ?##*([ \t]|$)/ { full = 1 }
     END {
       close_part()
       if (holds != n) exit 2
