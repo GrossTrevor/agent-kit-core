@@ -44,7 +44,7 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
 **Timeline impact:** A: S10 on 2027-01-04 at the earliest. B: 2027-01-02, likelier to spill. C: as A.
 
 ### D-3: What must the context diet and the agent briefs show to be kept?            [blocks: the S1 spec, S2, S4]  [reversible: yes]
-**Status:** decided · **Raised:** 2026-12-25 by moab-plan · **Decided:** 2026-12-25
+**Status:** superseded · **Raised:** 2026-12-25 by moab-plan · **Decided:** 2026-12-25 · **Superseded:** 2026-12-27 by D-6
 **Answer (user):** A: three sweeps of 10 synthetic tasks with 3 tries each (baseline, after S2, after S4), started by the user by day, with the drop rules as written. By the user.
 **Unblocked:** S2, S4
 **Why it matters now:** S1 builds the measuring tool, and the baseline must exist before S2 changes any text.
@@ -107,3 +107,24 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
   What would change it: more than one morning you can't check in.
   If it turns out wrong: the forecast at each check-in shows the slip, and a re-plan adds days or cuts a stage.
 **Timeline impact:** A: 0.10.0 two days after the roadmap's target. B: none, likely missed. C: as A.
+
+### D-6: Which rule decides whether S4's agent briefs are kept?            [blocks: S4's sweep, S4's merge]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-12-27 by lead · **Supersedes:** D-3 · **Decided:** 2026-12-27
+**Answer (user):** A, by the user, 2026-12-27.
+**Unblocked:** S4's sweep, S4's merge
+**Why it matters now:** S4's sweep is judged by D-3 A, and one of its two ways to pass can no longer happen. Left alone, briefs that do no harm are probably dropped.
+**Context:**
+- D-3 A: the briefs must cut median cost per task by 10% or add 3 passes (rule 4 in tools/eval/compare.jq).
+- base-0.9.1-c and diet-0.10.0 both passed 30 of 30 (campaign journal, 2026-12-26 and 2026-12-27), so 3 more passes is impossible.
+- The diet moved median cost by about 4%. Three sweeps of identical text ranged from $0.229 to $0.235.
+- A sweep costs about $7, not the $35 to $60 D-3 A assumed. The eval tasks are frozen until the campaign's last comparison, so harder ones can't be added now.
+
+**Options:**
+  A. Keep the briefs if rules 1 and 2 pass (passes don't fall by more than 2 of 30, and no task goes from 3 passes to 1 or none) and median cost per task rises by no more than 5% over base-0.9.1-c. The rest of D-3 A stands: three sweeps, 10 tasks, 3 tries, started by the user by day. `compare --rule briefs` still prints DROP for rule 4, so read the rule lines, not the verdict.
+  B. Leave D-3 A as it is. Strict, but a sound change is likely lost.
+  C. As A, at 6 tries. Catches more small losses, but needs a new 6-try baseline, about $30 in all.
+
+**Recommendation:** A, because S5 and later build on the brief structure and the sweep still catches a clear loss. It shows no clear harm, not a gain. Confidence: medium.
+  What would change it: wanting proof of a gain, which needs harder tasks (IC-10, after this campaign).
+  If it turns out wrong: the text is reverted, one commit a change.
+**Timeline impact:** A: none. B: none. C: a little more daytime.
