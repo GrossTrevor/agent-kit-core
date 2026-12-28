@@ -132,7 +132,137 @@ pp_unflagged() {
   return 0
 }
 
-# pp_pinned_ok <file as R1 writes it>: 0 only when pinned.json beside the run's approved copy names exactly that file.
+# pp_sum_files <repo> <cfgroot>: file<TAB>name for each sum line of each locked file on the base. Exit 1, never a short
+# list, when they can't be listed or read.
+pp_sum_files() {
+  # C and the pattern: a sum line is what kt_bounded (hooks/kit-guard-tests.sh) reads as one.
+  local LC_ALL=C pp_sf_re='^[0-9a-f]{64}  (.+)$'
+  local pp_sf_b pp_sf_r pp_sf_f pp_sf_g pp_sf_hit pp_sf_end="" pp_sf_out=""
+  local -a pp_sf_gs=() pp_sf_w=() pp_sf_files=()
+  if ! declare -F kit_protected_test >/dev/null; then
+    # shellcheck source=/dev/null
+    . "$CORE_HOME/lib/kit-common.sh" && . "$CORE_HOME/lib/kit-rules.sh" || return 1
+  fi
+  pp_sf_b=$(base_ref "$1" "$2") && [[ -n "$pp_sf_b" ]] || return 1
+  # The built-in globs count too: a repo's PROTECTED_TESTS can narrow the guard, but must not silence this.
+  kr_test_globs
+  for pp_sf_g in "${KR_TEST_GLOBS[@]}"; do
+    read -ra pp_sf_w <<<"$pp_sf_g" || return 1
+    pp_sf_gs+=(${pp_sf_w[@]+"${pp_sf_w[@]}"})
+  done
+  # git grep exits 1 for "no match" and also after an unreadable blob, so its stderr is read in with the names: a record
+  # that isn't a name, and isn't the closing exit status, is a failure.
+  while IFS= read -r -d '' pp_sf_r; do
+    if [[ -z "$pp_sf_end" && "$pp_sf_r" == "$pp_sf_b":* ]]; then pp_sf_files+=("${pp_sf_r#"$pp_sf_b":}")
+    else [[ -z "$pp_sf_end" ]] || return 1; pp_sf_end=$pp_sf_r; fi
+  done < <(pp_sf_rc=0
+    git -C "$1" grep -lzE --no-color --full-name --no-recurse-submodules -e '^[0-9a-f]{64}  .' "$pp_sf_b" -- 2>&1 || pp_sf_rc=$?
+    printf '\001%s\0' "$pp_sf_rc")
+  [[ "$pp_sf_end" == $'\001'[01] ]] || return 1
+  for pp_sf_f in ${pp_sf_files[@]+"${pp_sf_files[@]}"}; do
+    pp_sf_hit=0
+    ! kit_protected_test "$1" "$pp_sf_f" "$2" || pp_sf_hit=1
+    for pp_sf_g in ${pp_sf_gs[@]+"${pp_sf_gs[@]}"}; do
+      # shellcheck disable=SC2053  # a glob match, as kit_protected_test does it
+      [[ "$pp_sf_f" != $pp_sf_g ]] || pp_sf_hit=1
+    done
+    (( pp_sf_hit )) || continue
+    pp_sf_end=""
+    while IFS= read -r pp_sf_r; do
+      pp_sf_end=$pp_sf_r
+      [[ ! "$pp_sf_r" =~ $pp_sf_re ]] || pp_sf_out+="$pp_sf_f"$'\t'"${BASH_REMATCH[1]}"$'\n'
+    done < <(pp_sf_rc=0; git -C "$1" cat-file blob "$pp_sf_b:$pp_sf_f" 2>/dev/null || pp_sf_rc=$?; printf '\n\001%s\n' "$pp_sf_rc")
+    [[ "$pp_sf_end" == $'\0010' ]] || return 1
+  done
+  printf '%s' "$pp_sf_out"
+}
+
+# pp__us_open <pins> <task> <locked file> <name>: 0 when a row pins that sum line to the task. A row for the whole file
+# doesn't, once any `sum lines:` row bounds the file and none lists the name: the guard then keeps to the lists.
+pp__us_open() {
+  local pp__uo_f pp__uo_t pp__uo_c pp__uo_rest pp__uo_s pp__uo_whole=0 pp__uo_bounded=0 pp__uo_listed=0
+  while IFS=$'\t' read -r pp__uo_f pp__uo_t pp__uo_c; do
+    [[ "$pp__uo_f" == "$3" ]] || continue
+    if [[ "$pp__uo_c" != "sum lines:"* ]]; then
+      [[ "$pp__uo_t" != "$2" ]] || pp__uo_whole=1
+      continue
+    fi
+    pp__uo_bounded=1 pp__uo_rest="${pp__uo_c#*:},"
+    while [[ -n "$pp__uo_rest" ]]; do
+      pp__uo_s=$(pp__trim "${pp__uo_rest%%,*}")
+      pp__uo_rest=${pp__uo_rest#*,}
+      [[ "$4" == "$pp__uo_s" || "$4" == */"$pp__uo_s" ]] || continue
+      [[ "$pp__uo_t" != "$2" ]] || return 0
+      pp__uo_listed=1
+    done
+  done <<<"$1" || return 1
+  (( pp__uo_whole && (! pp__uo_bounded || pp__uo_listed) ))
+}
+
+# pp_unflagged_sources <slug> <plan text> <root> <cfgroot> "<ids>": task<TAB>source<TAB>locked file for each path a task
+# owns whose sum a locked file holds, when no row pins that line to it. Paths are written as plan.md writes them.
+# Exit 1 when that can't be told. Run it in a subshell: it turns nocasematch off.
+pp_unflagged_sources() {
+  local pp_us_plan=$2 pp_us_root=$3 pp_us_cfg=$4 pp_us_pins pp_us_repos="" pp_us_id pp_us_owns pp_us_f pp_us_r pp_us_n
+  local pp_us_repo pp_us_rel pp_us_pre pp_us_file pp_us_name pp_us_end pp_us_lock pp_us_key pp_us_seen=$'\n' pp_us_out=""
+  local -a pp_us_ids=() pp_us_srcs=()
+  local -A pp_us_sums=()
+  shopt -u nocasematch
+  read -ra pp_us_ids <<<"$5" || return 1
+  pp_us_pins=$(pp_table <<<"$pp_us_plan" 2>/dev/null) || pp_us_pins=""
+  if kc_multi; then pp_us_repos=$(kc_repos "$pp_us_root") || return 1; fi
+  for pp_us_id in ${pp_us_ids[@]+"${pp_us_ids[@]}"}; do
+    pp_us_owns=$(pp_owns "$pp_us_id" <<<"$pp_us_plan") || return 1
+    while IFS= read -r pp_us_f; do
+      [[ -n "$pp_us_f" ]] || continue
+      pp_us_repo=$pp_us_root pp_us_rel=$pp_us_f
+      if kc_multi; then
+        pp_us_repo=""
+        while IFS= read -r pp_us_r; do
+          [[ -n "$pp_us_r" ]] || continue
+          pp_us_n=$(kc_repo_name "$pp_us_r" "$pp_us_root")
+          if [[ "$pp_us_f" == "$pp_us_n"/* ]]; then pp_us_repo=$pp_us_r pp_us_rel=${pp_us_f#"$pp_us_n"/}; fi
+        done <<<"$pp_us_repos" || return 1
+        [[ -n "$pp_us_repo" ]] || continue
+      fi
+      pp_us_pre=${pp_us_f%"$pp_us_rel"}
+      if [[ -z "${pp_us_sums[$pp_us_repo]+x}" ]]; then
+        pp_us_sums[$pp_us_repo]=$(pp_sum_files "$pp_us_repo" "$pp_us_cfg") || return 1
+      fi
+      while IFS=$'\t' read -r pp_us_file pp_us_name; do
+        [[ -n "$pp_us_file" ]] || continue
+        pp_us_srcs=()
+        if [[ "$pp_us_name" == "$pp_us_rel" || "$pp_us_name" == */"$pp_us_rel" ]]; then
+          pp_us_srcs=("$pp_us_rel")
+        elif [[ "$pp_us_rel" == *[*?[]* ]]; then
+          # A glob is matched against each path the line can name, and counts only for one the base holds.
+          pp_us_end=$pp_us_name
+          while :; do
+            # shellcheck disable=SC2053  # the owned glob, matched as text: the shell never expands it
+            if [[ "$pp_us_end" == $pp_us_rel ]] \
+              && git -C "$pp_us_repo" cat-file -e "$(base_ref "$pp_us_repo" "$pp_us_cfg"):$pp_us_end" 2>/dev/null; then
+              pp_us_srcs+=("$pp_us_end")
+            fi
+            [[ "$pp_us_end" == */* ]] || break
+            pp_us_end=${pp_us_end#*/}
+          done
+        fi
+        (( ${#pp_us_srcs[@]} )) || continue
+        pp_us_lock=$pp_us_pre$pp_us_file
+        ! pp__us_open "$pp_us_pins" "$pp_us_id" "$pp_us_lock" "$pp_us_name" || continue
+        for pp_us_end in "${pp_us_srcs[@]}"; do
+          pp_us_key=$pp_us_id$'\t'$pp_us_pre$pp_us_end$'\t'$pp_us_lock
+          [[ "$pp_us_seen" != *$'\n'"$pp_us_key"$'\n'* ]] || continue
+          pp_us_seen+=$pp_us_key$'\n'
+          pp_us_out+=$pp_us_key$'\n'
+        done
+      done <<<"${pp_us_sums[$pp_us_repo]}" || return 1
+    done <<<"$pp_us_owns" || return 1
+  done
+  printf '%s' "$pp_us_out"
+}
+
+# pp_pinned_ok<file as R1 writes it>: 0 only when pinned.json beside the run's approved copy names exactly that file.
 # Anything it can't read or doesn't trust is "not pinned" (R10, R11).
 pp_pinned_ok() {
   local ap=${HAWTHORNE_APPROVED:-} kn="" pre real rpre pins size

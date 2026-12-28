@@ -107,6 +107,12 @@ check_tasks() {  # check_tasks <slug> <view file>
   while IFS=$'\t' read -r tid tf; do
     [[ -z "$tid" ]] || cnote "$tid owns $tf, a locked test plan.md doesn't pin"
   done <<<"$rows"
+  local unrun="the pinned source check didn't run: the locked files can't be listed or read" ts
+  if rows=$(pp_unflagged_sources "$slug" "$plan" "$MAIN" "$MAIN" "$ids"); then
+    while IFS=$'\t' read -r tid ts tf; do
+      [[ -z "$tid" ]] || cnote "$tid owns $ts, whose sum in $tf plan.md doesn't pin"
+    done <<<"$rows" || cnote "$unrun"
+  else cnote "$unrun"; fi
   return 0
 }
 check_sources() {  # the committed tables vs. what was imported
