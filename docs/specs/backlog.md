@@ -3069,3 +3069,11 @@ Left out of core-0-10-0-briefs by its D-3 A. A table in the planner that picks m
 - **Revisit when:** none
 
 Left out of core-0-10-0-briefs by its D-3 A. The planner reports how many tasks can run side by side and the critical path, and at a width of one the lead skips worktrees (INBOX-2 section 13, approach 7).
+
+### B-358: This repo's test guard doesn't cover the render sums or other fixtures
+- **Kind:** follow-up · **Size:** S · **Target:** none
+- **Status:** open · **Filed:** 2026-12-28 by lead
+- **Source:** core-0-10-0-briefs plan
+- **Revisit when:** none
+
+In this repo, `.kit/verify.env` sets PROTECTED_TESTS to `tests/test-*.sh` and three named scripts, which replaces the built-in `tests/*`. So the test guard doesn't stop an agent from editing `tests/fixtures/render-0.4.0.sha256` (or any other fixture), although AGENTS.md calls the fixtures locked. Only the plan's and the brief's words, and the lead's diff check, hold it today. Found by the core-0-10-0-briefs planner (2026-12-28). Possible fix: add `tests/fixtures/*.sha256` to PROTECTED_TESTS, the user's edit. Check first that no planned task needs an unlisted fixture edit, since mocks stay editable on purpose (core-workflow D-1).
