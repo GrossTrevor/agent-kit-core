@@ -262,7 +262,7 @@ pp_unflagged_sources() {
   printf '%s' "$pp_us_out"
 }
 
-# pp_pinned_ok<file as R1 writes it>: 0 only when pinned.json beside the run's approved copy names exactly that file.
+# pp_pinned_ok <file as R1 writes it>: 0 only when pinned.json beside the run's approved copy names exactly that file.
 # Anything it can't read or doesn't trust is "not pinned" (R10, R11).
 pp_pinned_ok() {
   local ap=${HAWTHORNE_APPROVED:-} kn="" pre real rpre pins size
