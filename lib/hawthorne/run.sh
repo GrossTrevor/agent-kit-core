@@ -334,6 +334,10 @@ cmd_questions() {
       ids=$(jq -r '[.tasks[] | select(.eff != "done") | .id] | join(" ")' <<<"$j") || ids=""
       txt=$(pp_unflagged "$slug" "$plan" "$MAIN" "$MAIN" "$ids") || txt=""
       [[ -z "$txt" ]] || section "$slug: tasks that own a locked file plan.md doesn't pin" "${txt//$'\t'/: }"
+      if txt=$(pp_unflagged_sources "$slug" "$plan" "$MAIN" "$MAIN" "$ids") \
+        && txt=$(awk -F'\t' 'NF == 3 { print $1 ": " $2 ", sum in " $3 }' <<<"$txt"); then
+        [[ -z "$txt" ]] || section "$slug: tasks that own a file whose sum a locked file holds, not pinned" "$txt"
+      else section "$slug: the pinned source check didn't run" "The locked files can't be listed or read."; fi
       txt=$(jq -r '.tasks[] | select(.eff == "blocked" or (.eff != "done" and ((.waiting // []) | length) > 0))
         | "\(.id) — " + (if ((.waiting // []) | length) > 0 then "waiting on \(.waiting | join(", "))" else (.reason // "blocked") end)' <<<"$j") || txt=""
       [[ -z "$txt" ]] || section "$slug: tasks already blocked" "$txt"
