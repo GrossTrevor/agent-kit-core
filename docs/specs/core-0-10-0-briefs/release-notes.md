@@ -51,7 +51,8 @@ From `git diff --name-only main HEAD -- tests/`:
 
 - New: `tests/test-brief-check-0-10-0.sh`, `tests/test-plan-pins-sources-0-10-0.sh`,
   `tests/test-brief-text-planner-0-10-0.sh`, `tests/test-brief-text-ship-0-10-0.sh`,
-  `tests/test-brief-text-hawthorne-0-10-0.sh` and `tests/test-brief-review-r1-0-10-0.sh`.
+  `tests/test-brief-text-hawthorne-0-10-0.sh`, `tests/test-brief-review-r1-0-10-0.sh` and
+  `tests/test-brief-review-r2-0-10-0.sh`.
 - The user's locked edit: `tests/fixtures/render-0.4.0.sha256`, in the three commits above.
 
 No mock changed.
@@ -66,6 +67,13 @@ No mock changed.
   doesn't stop an edit there. The flag still counts them (plan.md, Needs attention 2).
 - When one repo's locked files can't be listed, the whole spec's flags are replaced by "didn't run".
 - A task whose own `sum lines:` row leaves a source out is flagged, even when another task's row lists it.
+- A locked file that holds a sum line and has a tab or a newline in its name makes both commands say that the check
+  didn't run.
+- `kit-info brief check` counts a heading inside an HTML comment as a part, and a bare `###` followed by a form feed as
+  content.
+- `hawthorne questions` drops a flag whose source has a tab in its name.
+- `hawthorne questions` doesn't say when it can't read the plan's pinned table, and then treats it as empty.
+- `kit-info result-check` still prints a file name's control characters as they are.
 
 ## Still to come
 
