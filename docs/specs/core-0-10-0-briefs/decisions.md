@@ -56,3 +56,21 @@ The eval harness, its largest part, shipped in S1. The first sweeps passed 30 of
 **Recommendation:** A, because every exit criterion is met without them. Confidence: medium.
   What would change it: harder eval tasks (IC-10) that can compare models. If it turns out wrong: each is its own small task later.
 **Timeline impact:** A: none. B: about an hour of the night. C: probably a second night.
+
+### D-4: When does the kit-info range in AGENTS.md move to 3,41?   [blocks: T1]  [reversible: yes]
+**Status:** decided-by-hawthorne · **Raised:** 2026-12-28 by hawthorne · **Decided:** 2026-12-28
+**Answer (Hawthorne, review in the morning):** Option A. three locked tests compare AGENTS.md with the help output, so the line belongs with T1's change
+  To reverse: revert the one-line AGENTS.md commit on the stage branch (cost: one commit, no other file)
+**Unblocked:** T1
+**Why it matters now:** T1's two new help lines move the range. Locked tests compare AGENTS.md with the help output, so T1's verify command and every fast run stay red until AGENTS.md follows.
+**Context:**
+- plan.md gives AGENTS.md to T4, which depends on T1 to T3. Its recount says no test compares the range with AGENTS.md. That is wrong: `tests/test-kit-info-notify-test.sh`, `tests/test-slots-kit-info.sh` and `tests/test-tools-check.sh` do.
+- AGENTS.md itself says to adjust the range when a header changes length.
+- No test or fixture has to change.
+**Options:**
+  A. The lead moves the range on the stage branch right after T1's merge, one line. T4 keeps its other AGENTS.md lines.
+  B. Leave it to T4. T1 can't pass its verify command, and three red tests can hide other failures all night.
+  (C. defer: the same as B.)
+**Recommendation:** A, because it is the line the tests ask for and it touches no other task. Confidence: high.
+  What would change it: a test that pins the old range. If it turns out wrong: revert the one-line commit.
+**Timeline impact:** none for A. B parks T1, and T3 and T4 with it.
