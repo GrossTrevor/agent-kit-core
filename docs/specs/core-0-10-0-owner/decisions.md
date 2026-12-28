@@ -105,10 +105,11 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
 **Timeline impact:** A: a re-plan or a red branch for part of the night. B: none.
 
 ### D-8: How should review findings 2 and 4 be closed, given the locked property test?  [blocks: T3]  [reversible: yes]
-**Status:** decided-by-hawthorne · **Raised:** 2026-12-27 by hawthorne · **Decided:** 2026-12-27
+**Status:** decided · **Raised:** 2026-12-27 by hawthorne · **Decided:** 2026-12-27
+**Answer (user):** Keep A.
+**Unblocked:** T3
 **Answer (Hawthorne, review in the morning):** Option A. it closes both repros without a locked edit, and it only adds refusals
   To reverse: revert the fix commit that names findings 2 and 4 on the stage branch (cost: one small revert; both findings are open again)
-**Unblocked:** T3
 **Why it matters now:** two high findings stay open: a stale recorded branch hides work on another branch, and a live run stops counting once another run is prepared.
 **Context:** the plain fixes turn `tests/test-owner-conflict-0-10-0.sh` red. Finding 2 (fall back to commit subjects) fails three property cases: its model expects no look at other worktrees when a branch is recorded. Finding 4 (begun, not current, supervisor alive reads as unknown) fails two: its table says such a run is stopped. The review is `.agent/review/ship/core-0-10-0-s3-core-0-10-0-owner-t3.md`.
 **Options:**

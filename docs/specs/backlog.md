@@ -2773,7 +2773,7 @@ From the reviews of core-0-10-0-owner (r1 finding 7, repro H in `.agent/review/s
 
 ### B-325: Nothing resumes a campaign stage whose supervisor died
 - **Kind:** follow-up · **Size:** ? · **Target:** none
-- **Status:** open · **Filed:** 2026-12-27
+- **Status:** merged into B-322 · **Filed:** 2026-12-27
 - **Source:** core-0-10-0-owner plan.md, Needs attention 4
 - **Revisit when:** none
 
@@ -2820,7 +2820,7 @@ From core-0-10-0-owner, T1 and requirements.md's Out of scope. Two things `kit-s
 
 ### B-330: Let a campaign adopt a half-finished attended branch
 - **Kind:** idea · **Size:** ? · **Target:** none
-- **Status:** open · **Filed:** 2026-12-27
+- **Status:** merged into B-319 · **Filed:** 2026-12-27
 - **Source:** core-0-10-0-owner D-3
 - **Revisit when:** none
 
@@ -2828,7 +2828,7 @@ From core-0-10-0-owner D-3 A. A campaign can't take over a half-finished attende
 
 ### B-331: The morning report suggests the next mode and drafts a stage for leftovers
 - **Kind:** idea · **Size:** ? · **Target:** none
-- **Status:** open · **Filed:** 2026-12-27
+- **Status:** merged into B-320 · **Filed:** 2026-12-27
 - **Source:** core-0-10-0-owner Out of scope
 - **Revisit when:** none
 
