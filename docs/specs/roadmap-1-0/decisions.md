@@ -201,7 +201,7 @@ so if 1.0 includes them, its date isn't ours to set.
 **Timeline impact:** A: about a day, as 0.8.1 took (a guess), so v0.9.0 may slip by about a day. B: a little less. C: none now, more work in v0.9.0.
 
 ### D-11: What targets should v0.10.0 and v1.0.0 have, now that v0.9.0's moved to 2026-12-29?   [blocks: the roadmap's forecast, nothing in core-0-9-0]  [reversible: yes]
-**Status:** decided · **Raised:** 2026-12-17 by moab-plan · **Decided:** 2026-12-17
+**Status:** superseded · **Raised:** 2026-12-17 by moab-plan · **Decided:** 2026-12-17 · **Superseded:** 2026-12-27 by D-12
 **Answer (user):** B: v0.10.0 targets 2027-01-06 and v1.0.0 targets 2027-01-21 (ten days for v0.9.0's move plus about three for IB-8 and IB-2 joining v0.10.0). Estimates; 0.10.0's own plan sets its real dates.
 **Unblocked:** the roadmap's forecast, nothing in core-0-9-0
 **Why it matters now:** v0.10.0's target (2026-12-24) is now before v0.9.0's, so `kit-status roadmap-1-0 --line` names v0.10.0 as the next milestone, "on track", and every status line shows it.
@@ -217,3 +217,19 @@ so if 1.0 includes them, its date isn't ours to set.
   What would change it: 0.10.0's own campaign plan, which sets its real stages.
   If it turns out wrong: we'd see it as a slip at that plan, which moves the dates again at no cost.
 **Timeline impact:** A: none on work, dates only. B: none on work, three more days on paper. C: none on work, and the status line stays misleading.
+
+### D-12: Which releases hold the INBOX-3 rows, and where does 1.0.0's target move?   [blocks: the roadmap's forecast, nothing in core-0-10-0]  [reversible: yes]
+**Status:** open · **Raised:** 2026-12-27 by lead · **Supersedes:** D-11
+**Why it matters now:** the 17 rows are filed, and a row needs a release before the forecast counts it.
+**Context:**
+- You said on 2026-12-27: file all of them, add 0.12.x or later releases as needed, and 1.0 can move back. The split and dates below are the agent's proposal.
+- requirements.md, Milestones: v0.10.0 is 2027-01-08; v1.0.0 was 2027-01-21 (D-11 B).
+- plan.md: 0.12.0 is 15 points and 0.13.0 is 8. IC-8 needs about two weeks of IC-7's reports first.
+**Options:**
+  A. Three releases: v0.10.1 fixes (2027-01-11), v0.12.0 fuller nights (2027-01-29), v0.13.0 chores (2027-02-12), and v1.0.0 on 2027-02-26.
+  B. v0.10.1 and v0.12.0 before 1.0, and the chores (IC-8, IC-9, IC-17) after it: 1.0 about two weeks sooner, and self-built chores later.
+  C. Defer: keep D-11's dates. The forecast then shows 1.0 before work it waits on.
+**Recommendation:** A, because it follows what you asked for and 1.0 has no outside deadline that I know of. Confidence: low on the dates, medium on the split.
+  What would change it: a date by which you want the kit public.
+  If it turns out wrong: we'd see it as a slip when 0.12.0 is planned; moving rows costs nothing.
+**Timeline impact:** A: 1.0 moves about five weeks. B: about three weeks. C: none on paper.

@@ -1290,7 +1290,7 @@ Fix idea: when recording, say so if the stage's work can't be seen in the local 
 When `hawthorne spec <slug> done` refuses a spec because its review isn't approved, and the lead then finishes it with `--partial`, the morning report says only "Partial". The review's verdict isn't mentioned (review r1, edge case F). Keep the Not ready line next to it, so the user sees both.
 
 ### B-149: Decide whether a night with a not-ready spec counts as clean for UNATTENDED_NIGHTS=2
-- **Kind:** follow-up · **Size:** S · **Target:** none
+- **Kind:** follow-up · **Size:** S · **Target:** v0.12.0
 - **Status:** open · **Filed:** 2026-12-16 by lead
 - **Source:** core-0-8-2 requirements, Out of scope
 - **Revisit when:** none
@@ -2611,7 +2611,7 @@ In a sweep, a try can read the scratch repos of the tries beside it, and only th
 `tests/test-metrics-report-0-9-0.sh` prints awk errors while every check passes. Either the script under test meets input it doesn't handle, or the test hides it. The file is locked, so a fix there is the user's.
 
 ### B-306: The run guard refuses heredoc text and quoted commit messages without saying what to use
-- **Kind:** kit-issue · **Size:** S · **Target:** none
+- **Kind:** kit-issue · **Size:** S · **Target:** v0.10.1
 - **Status:** open · **Filed:** 2026-12-26 by hawthorne
 - **Versions:** core 0.9.1, web-agent-kit 2026.11.25
 - **Source:** core-0-10-0-measure review r1-r4
@@ -2747,7 +2747,7 @@ Out of scope of core-0-10-0-owner (INBOX-2 item 4, part 5). The morning report's
 Seen at the core-0-10-0 S2 check-in. A stage's evidence was committed as docs/specs/<slug>/evidence.md on its stage branch, but `kit-status --check` and the next step look for it under .agent/evidence/. So S1 and S2 each show the mismatch "the evidence file doesn't exist", and the next step names a file that isn't there. Hawthorne's run file already records the path the lead gave with --evidence: finishing a spec could pass it on as the status file's evidence link, and the check would have to read a linked file from the stage branch.
 
 ### B-322: A crashed campaign stage can't be resumed
-- **Kind:** kit-issue · **Size:** ? · **Target:** none
+- **Kind:** kit-issue · **Size:** ? · **Target:** v0.10.1
 - **Status:** open · **Filed:** 2026-12-27
 - **Versions:** core 0.9.1, web-agent-kit 2026.11.25
 - **Source:** core-0-10-0-owner plan.md
@@ -2851,3 +2851,197 @@ Seen in S3's night, run 20261227T113947Z. `tests/test-hawthorne-notifier-hang-0-
 From core-0-10-0-owner's T2 and T4, both by reading, not reproduced:
 - In a workspace `dec_write_guard` returns early, so with a damaged status file `decision add` probably writes the log and only then fails.
 - `cmd_spec`'s lines for a review that doesn't approve print the review path and the ship branch raw, as in 0.9.1, so a control character there could start a line of its own.
+
+### B-334: IC-1: Block MCP tools in unattended runs
+- **Kind:** kit-issue · **Size:** S · **Target:** v0.10.1
+- **Status:** open · **Filed:** 2026-12-27 by lead
+- **Versions:** core 0.9.1, web-agent-kit 2026.11.25
+- **Source:** INBOX-3 items 3 and 7
+- **Revisit when:** none
+
+A run starts with every MCP server the user has connected: S3 of core-0-10-0 listed 107 tools, including sending mail and sharing files. The guard's matcher is `Bash|Edit|Write|MultiEdit|NotebookEdit` (lib/hawthorne/overlay.sh:300), and neither the overlay nor the kit's settings has an MCP rule. Auto mode's own check is what's left, plus the gate if a prompt fires. No run recorded in this repo has called an MCP tool.
+
+Direction: the overlay turns the account's connectors off and denies `mcp__*`, and the guard refuses any MCP call. Fixed, with no allow list, because a patch adds no keys; an allow key can follow in a minor release. First probe that the setting and the deny rule work in a headless run (not verified). An environment variable isn't enough: hw_launch passes only PATH and KIT_ADAPTER into Herdr or tmux. Recount the locked overlay tests before planning. Guard and overlay change: +1 review.
+
+### B-335: IC-16: agent-verify audit never scans git history for secrets
+- **Kind:** kit-issue · **Size:** S · **Target:** v0.10.1
+- **Status:** open · **Filed:** 2026-12-27 by lead
+- **Versions:** core 0.9.1, web-agent-kit 2026.11.25
+- **Source:** INBOX-3 checklist
+- **Revisit when:** none
+
+The commit hook scans staged changes, `full` scans the branch's own commits when there is a base (lib/verify/scan.sh:316), and `audit` scans the files as they are now (lib/verify/audit.sh:61). A key committed and later deleted, before the kit was enabled, is seen by none of them. Only the opt-in CI workflow scans all history.
+
+Direction: `audit` also runs `gitleaks git` over all history, with its own rows so `--accept` can baseline them. Values stay redacted, and it never affects the stamp. The time it takes on a long history isn't measured.
+
+### B-336: IC-4: Record seconds per test file, then let the core's fast run only affected tests
+- **Kind:** idea · **Size:** M · **Target:** v0.12.0
+- **Status:** open · **Filed:** 2026-12-27 by lead
+- **Source:** INBOX-3 item 10
+- **Revisit when:** none
+
+`EXTRA_FAST_CMD="tests/run.sh"` makes `fast` run every test after every merge. It took 50 minutes on 2026-12-27, under load. There is no hotspot (the top 10 files are about 14% of the time, estimated from past sessions) and all cores are already busy, so running fewer tests is the main lever.
+
+Direction: 1. record seconds per file (tests/run.sh is locked, so the edit is the user's). 2. A script maps changed files to the tests that name them, and runs everything for shared libs, mocks or a file it can't map. 3. Log for two weeks what it would have skipped and whether any skipped test failed. 4. Then switch `fast` over; `full` stays whole. This changes what a `fast` stamp proves to the Stop gate, so it needs a decision and +1 review.
+
+### B-337: IC-5: Queue a second, independent stage in one night
+- **Kind:** idea · **Size:** M · **Target:** v0.12.0
+- **Status:** open · **Filed:** 2026-12-27 by lead
+- **Source:** INBOX-3 item 5
+- **Revisit when:** none
+
+About half the approved hours go unused: 124 of 240 over 24 runs since 2026-12-08. A check-in could approve a second stage that starts when the first ends clean, only when it doesn't depend on the first stage's unmerged work. Opt-in per campaign. `mb_unattended_ok` (lib/moab/stage.sh) already has a clean-night test; settle B-149 first, or a night with an unapproved review counts as clean. Run loop change: +1 review.
+
+### B-338: IC-6: Measure after merge: outcomes, review rounds, and metrics from Hawthorne runs
+- **Kind:** idea · **Size:** M · **Target:** v0.12.0
+- **Status:** open · **Filed:** 2026-12-27 by lead
+- **Source:** INBOX-3, the self-improvement loop
+- **Revisit when:** none
+
+Nothing records whether a merged change turned out good or bad: `escaped_defects` is blank in every row of the metrics file. Only the overstreet skill calls `kit-metrics log`, so specs built by Hawthorne never reach it.
+
+Direction: seconds per step in the verify result, `kit-metrics log` from Hawthorne's finish, review rounds per spec, and one check-in question: did anything merged last week break? This is the first step of the self-improvement loop; the later ones (IC-7, IC-8) are judged by it.
+
+### B-339: IC-7: A report-only chore pass on a systemd user timer
+- **Kind:** idea · **Size:** S · **Target:** v0.12.0
+- **Status:** open · **Filed:** 2026-12-27 by lead
+- **Source:** INBOX-3 item 5
+- **Revisit when:** none
+
+A script and a timer, on this machine, that looks for chores and builds nothing. Each firing takes a machine-wide lock, skips if any listed repo has a live run or a prepared stage, makes a throwaway clone, runs a capped headless session with the edit tools off, writes candidates to a file outside every repo, sends one count-only notification and deletes the clone.
+
+Needs lingering on for the user. Not verified: trust and sandbox behaviour in a fresh clone, and whether idle CPU weight protects timing-sensitive tests. Start in an app repo. Keep notes on how many findings were worth acting on: IC-8 is built only if at least half were.
+
+### B-340: IC-10: Test leaner agent text, then add harder eval tasks
+- **Kind:** idea · **Size:** M · **Target:** v0.12.0
+- **Status:** open · **Filed:** 2026-12-27 by lead
+- **Source:** INBOX-3 items 6 and 12
+- **Revisit when:** S4's sweep is done
+
+Vendor evidence says less method text costs no quality and saves a little; the context diet agrees (30 of 30 before and after). Part A, no new code: 60 tries on each of two versions, about $30 in all, started by the user after S4's sweep. It catches a fall from 97% to 90% about 74% of the time. Candidates: owned files in tasks.md, the planner's mermaid diagram, the reviewer's fixed step order, and "run fast often" in the implementer.
+
+Part B: the ten tasks are at their ceiling, so they can show harm but never improvement. Add harder synthetic ones, some rebuilt from confirmed review findings, and one that runs a mode skill, since none does today. New tasks change the checksum, so they wait for the campaign's last comparison.
+
+### B-341: IC-11: One approval for a campaign and its first spec, from a one-line goal
+- **Kind:** idea · **Size:** M · **Target:** v0.12.0
+- **Status:** open · **Filed:** 2026-12-27 by lead
+- **Source:** INBOX-3 item 6
+- **Revisit when:** none
+
+After core-0-10-0's S5 a goal can start the flow, but the campaign and each spec are still approved separately. Direction: the campaign planner interviews once, writes campaign.md, the first stage's full spec and plan, and an outline of the later stages, and puts them in one page to read. One user command, refused inside Claude Code, approves both. Later specs stay at their check-ins and each night's overlay is still approved on the day. Touches approval: +1 review.
+
+### B-342: IC-12: A recorded way to run the app, screenshots as evidence, and what wasn't checked
+- **Kind:** idea · **Size:** M · **Target:** v0.12.0
+- **Status:** open · **Filed:** 2026-12-27 by lead
+- **Source:** INBOX-3 item 4
+- **Revisit when:** none
+
+Three parts. 1. Onboarding records "Run the app" in the project notes: start command, port, seed, synthetic login, health check. 2. A UI change saves desktop and phone-width screenshots as evidence for the user to judge; they never block "done". 3. The dry run and the morning report say what wasn't checked: "e2e: runs / needs Docker, not excluded / no framework".
+
+Not nested verify skills: Claude Code's docs say nested skills don't load while the sandbox is on. The onboard and verify skills are pinned sources, so those edits are the user's.
+
+### B-343: IC-14: Cap review fix rounds at three, and name a stand-in for the second opinion
+- **Kind:** idea · **Size:** S · **Target:** v0.12.0
+- **Status:** open · **Filed:** 2026-12-27 by lead
+- **Source:** INBOX-3 item 9
+- **Revisit when:** none
+
+After the third round the reviewer names the class of bug and the lead writes a decision brief (redesign, narrow the claim, or accept a limit) instead of a fourth patch. Never a silent limit. Keep comparing each round with main. When the second opinion can't run, use Claude Code's `/code-review medium` rather than nothing. Pinned sources: the edits are the user's.
+
+### B-344: IC-8: Build pre-approved chores on local branches, under a standing grant
+- **Kind:** idea · **Size:** L · **Target:** v0.13.0
+- **Status:** open · **Filed:** 2026-12-27 by lead
+- **Source:** INBOX-3 item 5 and the self-improvement loop
+- **Revisit when:** at least half of IC-7's findings were worth acting on
+
+The user approved three chore types on 2026-12-27: flaky tests, dead code and docs, built on local branches with evidence, merged by the user. Direction:
+- A grant the user signs from their own shell: named types, 30 days, at most 4 runs, cancelled by any change to the chore's text, limits or kit version. The grant commands join the list agents can't run.
+- A frozen-path list checked by script on the finished diff and read from the merge base, so a chore can't change guards, tests, graders, agent text or the list itself.
+- A proof per type. A flaky fix fails on the base, then passes 60 runs in a row. Dead code needs two independent signs of no use and an unchanged test count. A docs change cites the line it matches.
+- One chore a run, one unmerged branch per type, two in total. It always gives way to a real run.
+- A fix that needs a locked test changed ends as a patch and a brief.
+
+Do about 5 chores by hand first and put building on a timer only if at least 4 merged unchanged. Approval path and guards: +1 review each. Needs the approval hash to cover the task's text.
+
+### B-345: IC-9: An optimize task kind, judged by script and capped
+- **Kind:** idea · **Size:** M · **Target:** v0.13.0
+- **Status:** open · **Filed:** 2026-12-27 by lead
+- **Source:** INBOX-3 item 10
+- **Revisit when:** none
+
+A plan task with a metric command, a target, 5 tries, a minimum gain and a guard command. The script reads the metric from the merge base, measures old and new alternately, keeps or reverts each try, and refuses one that touches tests or the metric. It stops at the target, at 5 tries, or after 2 with no gain. Longer loops cheat more: one study saw metric gaming rise from 26% to 58% between 10 and 100 steps. Run loop change: +1 review.
+
+### B-346: IC-17: kit-status waiting across repos, and an on-request explainer page
+- **Kind:** idea · **Size:** S · **Target:** v0.13.0
+- **Status:** open · **Filed:** 2026-12-27 by lead
+- **Source:** INBOX-3 items 1 and 11
+- **Revisit when:** none
+
+`kit-status waiting`, read-only, over a list of repos: open decisions, parked tasks, finished runs with no check-in, unmerged chore branches, and which runs are alive. It is the useful part of Claude Projects' overview, in the terminal. Separately, an explain skill writes one self-contained local HTML page about a branch or path, on request only and never published.
+
+### B-347: IC-15: Fix a PR's failing checks and comments locally, after the user opens it
+- **Kind:** idea · **Size:** S · **Target:** none
+- **Status:** open · **Filed:** 2026-12-27 by lead
+- **Source:** INBOX-3 item 9
+- **Revisit when:** O-5 (CI) has shipped
+
+An `--after-pr` step for the attended pipeline. The user exports the PR's checks, comments and mergeability to a file, since agents can't read their login. The lead treats it as untrusted data, fixes failures locally with the usual review, turns design questions into briefs, and hands back one push step and draft replies. Claude Code's own `/steward` pushes and comments as the user, which the rules forbid.
+
+### B-348: ADAPTER.md says EXTRA_FAST_CMD runs only when no stack module applies
+- **Kind:** kit-issue · **Size:** S · **Target:** v0.10.1
+- **Status:** open · **Filed:** 2026-12-27 by lead
+- **Versions:** core 0.9.1, web-agent-kit 2026.11.25
+- **Source:** INBOX-3, found along the way
+- **Revisit when:** none
+
+ADAPTER.md:234 says it is a command `fast` runs when no stack module applies. `av_checks` (lib/verify/modes.sh:36-42) runs it after the stack modules whenever it is set.
+
+### B-349: AGENTS.md's figure for how long fast and full take is out of date
+- **Kind:** follow-up · **Size:** S · **Target:** v0.10.1
+- **Status:** open · **Filed:** 2026-12-27 by lead
+- **Source:** INBOX-3, found along the way
+- **Revisit when:** none
+
+AGENTS.md says 27 to 35 minutes. S2's journal records 40 to 46 with agents working beside it, the last `full` took about 38, and a `fast` on 2026-12-27 took about 50 under load. Agents size their waits by this line.
+
+### B-350: The change report doesn't flag Next.js server actions as a risk path
+- **Kind:** kit-issue · **Size:** S · **Target:** v0.10.1
+- **Status:** open · **Filed:** 2026-12-27 by lead
+- **Versions:** core 0.9.1, web-agent-kit 2026.11.25
+- **Source:** INBOX-3, found along the way
+- **Revisit when:** none
+
+AV_RISK_DEFAULT (lib/verify/diff.sh) covers `app/api/`, `pages/api/`, `api/`, `routes/`, `trpc/` and `graphql/`. A server action file such as `app/orders/actions.ts` is a public endpoint too, and isn't flagged unless its path matches another rule.
+
+### B-351: Preflight checks the Claude login for one night only, not the campaign's remaining nights
+- **Kind:** follow-up · **Size:** S · **Target:** v0.10.1
+- **Status:** open · **Filed:** 2026-12-27 by lead
+- **Source:** INBOX-3, found along the way
+- **Revisit when:** none
+
+lib/moab/stage.sh passes tonight's hours to `kc_claude_login`, so a campaign learns that the login has run out on the day it blocks. A note when the login ends before the planned nights do would let the user renew it at a check-in.
+
+### B-352: Auto mode's own refusals don't reach the gate log or the morning report
+- **Kind:** follow-up · **Size:** S · **Target:** v0.12.0
+- **Status:** open · **Filed:** 2026-12-27 by lead
+- **Source:** INBOX-3 item 3
+- **Revisit when:** none
+
+The gate log holds only the gate's and the guard's refusals. A call that Claude Code's classifier refuses leaves no line there, so the morning report can't show it. A PermissionDenied hook in the overlay could record it. Overlay change: +1 review.
+
+### B-353: The kit's verify skill may hide Claude Code's built-in one, and a repo's own
+- **Kind:** follow-up · **Size:** S · **Target:** v0.12.0
+- **Status:** open · **Filed:** 2026-12-27 by lead
+- **Source:** INBOX-3, found along the way
+- **Revisit when:** none
+
+From the docs' precedence rules, not tested: a skill installed at user level named `verify` wins over a project skill of the same name, and replaces the bundled `/verify`, which builds and runs the app. Check it, then rename the kit's skill or say so in the README. Fits with IC-12.
+
+### B-354: The approval hash leaves out each task's goal and verify command
+- **Kind:** kit-issue · **Size:** S · **Target:** v0.13.0
+- **Status:** open · **Filed:** 2026-12-27 by lead
+- **Versions:** core 0.9.1, web-agent-kit 2026.11.25
+- **Source:** INBOX-3, found along the way
+- **Revisit when:** none
+
+`hw_approval_hash_of` (lib/hawthorne/overlay.sh) hashes the overlay, the task ids, the limits, the delegation and any pins. A task's text can change after approval without changing the hash. That is a small gap for a run approved and started the same evening, and a real one for a standing grant, so IC-8 needs it closed. Related: B-181, B-185. Approval path: +1 review.

@@ -115,11 +115,26 @@ decision second opinion (IB-1) needs IB-13, IA-6.1 and IA-11.1. Ideation (IB-11)
 (IB-8, with IB-4 as its phase 1) and heads-up (IB-2), which needs mode entry's owner record, moved here from 0.9.0
 (core-0-9-0 D-1 A); where they sit in 0.10.0 is settled when it's planned.
 
+### 0.10.1: MCP tools out of runs, and small fixes (patch)
+
+IC-1 and IC-16, with the backlog entries B-306, B-322 and B-348 to B-351. No new keys, commands or flags, and no
+default changes. IC-1 changes a guard and the overlay: +1 review.
+
 ### 0.11.0: the Codex host (minor)
 
 The Codex host adapter (IA-11.2), which also produces the plugin packages (IA-6.2) that 1.0's install step uses. It moved
 here from 0.10.0 (core-0-10-0 D-1 A), so it ports the text and hooks 0.10.0 changes once, after they settle. Its
 REL row and target date are added when it is planned.
+
+### 0.12.0: fuller nights, and knowing what worked (minor)
+
+IC-4 to IC-7, IC-10 to IC-12 and IC-14, with the backlog entries B-149, B-352 and B-353. IC-7 only reports, and ships here
+so it has run for about two weeks before 0.13.0 decides on IC-8.
+
+### 0.13.0: chores that build themselves (minor)
+
+IC-8, IC-9 and IC-17, with the backlog entry B-354. If under half of IC-7's findings were worth acting on, IC-8 drops to 1.x
+and 1.0 doesn't wait for it.
 
 ### 1.0.0: open source, under the official name (major)
 
@@ -243,10 +258,26 @@ Items that wait on something outside the kit. D-2 decides whether any of them sh
 | IB-8 | L | IB-7,IB-10,K-11,FB-5 | v0.10.0 | Mode entry (INBOX-2 8, with 4 as phase 1): you pick overstreet, Hawthorne or Moab and the kit runs the steps; an owner record per spec |
 | IB-2 | M | IB-8 | v0.10.0 | Heads-up to a live run (INBOX-2 2): a `hawthorne headsup` verb that never alters the approved plan |
 | REL-0.10.0 | S | REL-0.9.0,IB-1,IB-11,IA-5.2,IB-2 | v0.10.0 | VERSION 0.10.0, CHANGELOG, MIGRATION, release-check, tarball |
+| IC-1 | S | - | v0.10.1 | Block MCP tools in unattended runs (INBOX-3 3 and 7), in the guard and the overlay; +1 review |
+| IC-16 | S | - | v0.10.1 | `agent-verify audit` scans git history for secrets (INBOX-3 checklist) |
+| REL-0.10.1 | S | REL-0.10.0,IC-1,IC-16 | v0.10.1 | VERSION 0.10.1, CHANGELOG, MIGRATION, release-check, tarball |
 | IA-11.2 | L | IA-11.1,REL-0.10.0 | v0.11.0 | Codex host adapter (INBOX.md 11b), which also builds the plugin packages (INBOX.md 6b) |
+| IC-4 | M | - | v0.12.0 | Seconds recorded per test file, then the core's `fast` runs only affected tests (INBOX-3 10); +1 review |
+| IC-5 | M | - | v0.12.0 | A second, independent stage queued in one night (INBOX-3 5), after B-149; +1 review |
+| IC-6 | M | - | v0.12.0 | Measured after merge: outcomes, review rounds and metrics from Hawthorne runs (INBOX-3, the self-improvement loop) |
+| IC-7 | S | IC-6 | v0.12.0 | A report-only chore pass on a systemd user timer (INBOX-3 5) |
+| IC-10 | M | IB-13 | v0.12.0 | Leaner agent text tested, then harder eval tasks (INBOX-3 6 and 12) |
+| IC-11 | M | IB-8 | v0.12.0 | One approval for a campaign and its first spec, from a one-line goal (INBOX-3 6); +1 review |
+| IC-12 | M | - | v0.12.0 | A recorded way to run the app, screenshots as evidence, and what wasn't checked (INBOX-3 4) |
+| IC-14 | S | - | v0.12.0 | Review fix rounds capped at three, and a stand-in named for the second opinion (INBOX-3 9) |
+| REL-0.12.0 | S | REL-0.10.1,IA-11.2,IC-4,IC-5,IC-6,IC-7,IC-10,IC-11,IC-12,IC-14 | v0.12.0 | VERSION 0.12.0, CHANGELOG, MIGRATION, release-check, tarball |
+| IC-8 | L | IC-7 | v0.13.0 | Pre-approved chores built on local branches under a standing grant (INBOX-3 5); only if at least half of IC-7's findings were worth acting on; +1 review |
+| IC-9 | M | IC-4 | v0.13.0 | An `optimize` task kind, judged by script and capped (INBOX-3 10); +1 review |
+| IC-17 | S | - | v0.13.0 | `kit-status waiting` across repos, and an on-request explainer page (INBOX-3 1 and 11) |
+| REL-0.13.0 | S | REL-0.12.0,IC-8,IC-9,IC-17 | v0.13.0 | VERSION 0.13.0, CHANGELOG, MIGRATION, release-check, tarball |
 | O-1 | S | - | v1.0.0 | The official name: D-1, then the trademark and package-name check (INBOX.md 10, step 10) |
 | O-2 | S | - | v1.0.0 | Layout (one repo or two) and history and authorship, decided as briefs (INBOX.md 10, steps 2 and 4) |
-| O-3 | M | O-1,O-2,REL-0.10.0,IA-11.2 | v1.0.0 | The rename: kit name, install paths, MIGRATION rows, old names kept for a compatibility period |
+| O-3 | M | O-1,O-2,REL-0.13.0,IA-11.2 | v1.0.0 | The rename: kit name, install paths, MIGRATION rows, old names kept for a compatibility period |
 | O-4 | M | O-1 | v1.0.0 | LICENSE, SECURITY.md, CONTRIBUTING.md and a quickstart README (INBOX.md 10, steps 3 and 9) |
 | O-5 | M | - | v1.0.0 | CI: `tests/run.sh` and shellcheck on every pull request (INBOX.md 10, step 8; INBOX-2 9's notes for CI) |
 | O-6 | M | O-2 | v1.0.0 | Personal-content scrub in the kit, plus a clean-check word list for it (INBOX.md 10, step 5) |
@@ -260,7 +291,7 @@ Items that wait on something outside the kit. D-2 decides whether any of them sh
 | IA-1.1 | S | - | v1.x | Stop hook blocks once per tree (web D-17, deferred with default B); optional |
 
 Critical path (guess, until kit-status computes it): REL-0.6.1 → REL-0.6.2 → IA-7 → IA-2 → IB-13 → IB-1 → REL-0.10.0 →
-O-3 → O-7 → REL-1.0.0. Each release waits on the last one's REL row, so they ship in order. Within a release, rows with
+IA-11.2 → REL-0.12.0 → REL-0.13.0 → O-3 → O-7 → REL-1.0.0. Each release waits on the last one's REL row, so they ship in order. Within a release, rows with
 no deps can run in parallel, or in any order on one night.
 
-Points per release: 0.6.1 16 · 0.6.2 27 · 0.7.0 25 · 0.8.0 21 · 0.9.0 17 · 0.10.0 25 · 1.0.0 16 · 1.x 9.
+Points per release: 0.6.1 16 · 0.6.2 27 · 0.7.0 25 · 0.8.0 21 · 0.9.0 17 · 0.10.0 25 · 0.10.1 3 · 0.11.0 4 · 0.12.0 15 · 0.13.0 8 · 1.0.0 16 · 1.x 9.

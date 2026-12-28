@@ -16,6 +16,7 @@ against the code; items they found done are ticked in tasks.md, with where they 
   Known limits blocks, ADAPTER.md's "Known gaps", and repo D-1 A (`- Stack:` bullets, decided, not built).
 - `~/kits/INBOX.md` (14 items, triage 2026-11-13) and `~/kits/INBOX-2.md` (13 items and seven "found along the way"
   bugs, triage 2026-11-29). Both files now carry a status line per item that points here.
+- `~/kits/INBOX-3.md` (17 rows, IC-1 to IC-17, triage 2026-12-27), added on 2026-12-27.
 
 ## Ids
 
@@ -25,6 +26,7 @@ every id here has that shape:
 - `K-n`: a follow-up or known limit that's a fix (0.6.1). `G-n`: a known limit that hardens a guard, or a limit that
   needs your locked-test edit (0.6.2).
 - `IA-n` (INBOX.md item n) and `IB-n` (INBOX-2.md item n). A part the triage split gets a dot: `IA-11.1` is 11a.
+- `IC-n`: an INBOX-3.md row. IC-2, IC-3 and IC-13 are the web kit's, and IC-15 is only in the backlog (B-347).
 - `FB-n`: an INBOX-2 "found along the way" bug.
 - `RD-n`: a repo decision D-n (`docs/specs/decisions.md`) that became work. A part split across releases gets a dot.
   `K-4.1` is a leftover of K-4.
@@ -34,12 +36,13 @@ every id here has that shape:
 
 - **R1.** Every open item from the sources is a row in plan.md's Task index, or merged into one, with the merge named in
   its goal. An item the audits found done is a ticked box in tasks.md, under milestone `shipped`.
-- **R2.** A **patch** release (0.6.x) only fixes or tightens and adds no adapter key, as 0.3.1 did. A **minor** release
-  (0.7.0 to 0.11.0) adds keys, verbs and skills. Every new key's default keeps the previous release's behaviour, and a
+- **R2.** A **patch** release (0.6.x, 0.8.x, 0.9.1, 0.10.1) only fixes or tightens and adds no adapter key, as 0.3.1 did. A **minor** release
+  (0.7.0 to 0.13.0) adds keys, verbs and skills. Every new key's default keeps the previous release's behaviour, and a
   renamed command has a row in MIGRATION.md's "Renamed commands".
 - **R3.** Releases go in this order: what 0.6.0 left behind (0.6.1, 0.6.2), then what makes daily work safe and
   trackable (0.7.0), then what the work kit still needs from the 0.4.0 plan's tier 2 (0.7.0 to 0.9.0), then the
-  agent-quality work (0.10.0), then open source under the official name (1.0.0).
+  agent-quality work (0.10.0) with its fixes (0.10.1), then the Codex host (0.11.0), then fuller nights and knowing what
+  worked (0.12.0), then chores that build themselves (0.13.0), then open source under the official name (1.0.0).
 - **R4.** Within a release, rows that touch a guard, a hook or the installer are marked "+1 review" (AGENTS.md), and the
   release's plan budgets that round.
 - **R5.** 1.0.0 ships the kit's official name (D-1 in this spec's decisions.md, once filed), a LICENSE, CI and a frozen
@@ -69,8 +72,11 @@ every id here has that shape:
 | v0.9.0 | Runs: Hawthorne tier 2, metrics and estimates, notifications | 2026-12-29 |
 | v0.9.1 | The `EXTRA_FAST_CMD` guard holes, and release-check in the sandbox: fixes only | 2026-12-27 |
 | v0.10.0 | Agents: context diet, agent briefs, second opinions, ideation; mode entry and heads-up | 2027-01-08 |
+| v0.10.1 | MCP tools out of runs, secrets in old history, and small found bugs: fixes only | 2027-01-11 |
 | v0.11.0 | The Codex host adapter and plugin packages | none |
-| v1.0.0 | Open source under the official name | 2027-01-21 |
+| v0.12.0 | Fuller nights, and knowing what worked | 2027-01-29 |
+| v0.13.0 | Chores that build themselves | 2027-02-12 |
+| v1.0.0 | Open source under the official name | 2027-02-26 |
 | v1.x | After 1.0, when each item's trigger fires | none |
 
 The targets are estimates, not commitments. 0.4.0 to 0.6.0 averaged one release about every 1.5 days, with each stage's

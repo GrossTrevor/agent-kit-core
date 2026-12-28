@@ -143,9 +143,34 @@ the line (requirements.md R7: tick, never `kit-status set … done`). The detail
 - [ ] IB-2 Heads-up to a live run (INBOX-2 2): a `hawthorne headsup` verb that never alters the approved plan (B-26)
 - [ ] REL-0.10.0 VERSION 0.10.0, CHANGELOG, MIGRATION, release-check, tarball (B-35)
 
+## v0.10.1
+
+- [ ] IC-1 Block MCP tools in unattended runs (INBOX-3 3 and 7), in the guard and the overlay; +1 review (B-334)
+- [ ] IC-16 `agent-verify audit` scans git history for secrets (INBOX-3 checklist) (B-335)
+- [ ] REL-0.10.1 VERSION 0.10.1, CHANGELOG, MIGRATION, release-check, tarball
+
 ## v0.11.0
 
 - [ ] IA-11.2 Codex host adapter (INBOX.md 11b), which also builds the plugin packages (INBOX.md 6b) (B-34)
+
+## v0.12.0
+
+- [ ] IC-4 Seconds recorded per test file, then the core's `fast` runs only affected tests (INBOX-3 10); +1 review (B-336)
+- [ ] IC-5 A second, independent stage queued in one night (INBOX-3 5), after B-149; +1 review (B-337)
+- [ ] IC-6 Measured after merge: outcomes, review rounds and metrics from Hawthorne runs (INBOX-3, the self-improvement loop) (B-338)
+- [ ] IC-7 A report-only chore pass on a systemd user timer (INBOX-3 5) (B-339)
+- [ ] IC-10 Leaner agent text tested, then harder eval tasks (INBOX-3 6 and 12) (B-340)
+- [ ] IC-11 One approval for a campaign and its first spec, from a one-line goal (INBOX-3 6); +1 review (B-341)
+- [ ] IC-12 A recorded way to run the app, screenshots as evidence, and what wasn't checked (INBOX-3 4) (B-342)
+- [ ] IC-14 Review fix rounds capped at three, and a stand-in named for the second opinion (INBOX-3 9) (B-343)
+- [ ] REL-0.12.0 VERSION 0.12.0, CHANGELOG, MIGRATION, release-check, tarball
+
+## v0.13.0
+
+- [ ] IC-8 Pre-approved chores built on local branches under a standing grant (INBOX-3 5); only if at least half of IC-7's findings were worth acting on; +1 review (B-344)
+- [ ] IC-9 An `optimize` task kind, judged by script and capped (INBOX-3 10); +1 review (B-345)
+- [ ] IC-17 `kit-status waiting` across repos, and an on-request explainer page (INBOX-3 1 and 11) (B-346)
+- [ ] REL-0.13.0 VERSION 0.13.0, CHANGELOG, MIGRATION, release-check, tarball
 
 ## v1.0.0
 
