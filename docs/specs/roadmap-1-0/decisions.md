@@ -219,7 +219,9 @@ so if 1.0 includes them, its date isn't ours to set.
 **Timeline impact:** A: none on work, dates only. B: none on work, three more days on paper. C: none on work, and the status line stays misleading.
 
 ### D-12: Which releases hold the INBOX-3 rows, and where does 1.0.0's target move?   [blocks: the roadmap's forecast, nothing in core-0-10-0]  [reversible: yes]
-**Status:** open · **Raised:** 2026-12-27 by lead · **Supersedes:** D-11
+**Status:** decided · **Raised:** 2026-12-27 by lead · **Supersedes:** D-11 · **Decided:** 2026-12-27
+**Answer (user):** A: v0.10.1 on 2027-01-11, v0.12.0 on 2027-01-29, v0.13.0 on 2027-02-12 and v1.0.0 on 2027-02-26, as estimates. By the user, 2026-12-27.
+**Unblocked:** the roadmap's forecast, nothing in core-0-10-0
 **Why it matters now:** the 17 rows are filed, and a row needs a release before the forecast counts it.
 **Context:**
 - You said on 2026-12-27: file all of them, add 0.12.x or later releases as needed, and 1.0 can move back. The split and dates below are the agent's proposal.

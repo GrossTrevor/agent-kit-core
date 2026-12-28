@@ -3045,3 +3045,27 @@ From the docs' precedence rules, not tested: a skill installed at user level nam
 - **Revisit when:** none
 
 `hw_approval_hash_of` (lib/hawthorne/overlay.sh) hashes the overlay, the task ids, the limits, the delegation and any pins. A task's text can change after approval without changing the hash. That is a small gap for a run approved and started the same evening, and a real one for a standing grant, so IC-8 needs it closed. Related: B-181, B-185. Approval path: +1 review.
+
+### B-355: Agent briefs: one file of the interfaces as built, named in every brief
+- **Kind:** idea · **Size:** S · **Target:** none
+- **Status:** open · **Filed:** 2026-12-27 by lead
+- **Source:** core-0-10-0-briefs D-3
+- **Revisit when:** none
+
+Left out of core-0-10-0-briefs by its D-3 A. One file of the interfaces as built, kept up to date by the lead and named in every brief's reading list, would replace text the lead repeats in each brief (INBOX-2 section 13, approach 2).
+
+### B-356: Planner: pick model and effort by task size and risk
+- **Kind:** idea · **Size:** M · **Target:** none
+- **Status:** open · **Filed:** 2026-12-27 by lead
+- **Source:** core-0-10-0-briefs D-3
+- **Revisit when:** B-340's harder eval tasks exist
+
+Left out of core-0-10-0-briefs by its D-3 A. A table in the planner that picks model and effort by task size and risk, for example a cheaper verifier (INBOX-2 section 13, approach 4). It needs eval tasks hard enough to show a loss (B-340): the first sweeps passed 30 of 30.
+
+### B-357: Planner reports parallel width, and a lead skips worktrees at one
+- **Kind:** idea · **Size:** S · **Target:** none
+- **Status:** open · **Filed:** 2026-12-27 by lead
+- **Source:** core-0-10-0-briefs D-3
+- **Revisit when:** none
+
+Left out of core-0-10-0-briefs by its D-3 A. The planner reports how many tasks can run side by side and the critical path, and at a width of one the lead skips worktrees (INBOX-2 section 13, approach 7).
