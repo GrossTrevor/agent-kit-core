@@ -167,6 +167,8 @@ pp_sum_files() {
       [[ "$pp_sf_f" != $pp_sf_g ]] || pp_sf_hit=1
     done
     (( pp_sf_hit )) || continue
+    # The rows are file<TAB>name lines, so such a name would be skipped, or read as a sum line's name.
+    [[ "$pp_sf_f" != *[$'\t\n']* ]] || return 1
     pp_sf_end=""
     while IFS= read -r pp_sf_r; do
       pp_sf_end=$pp_sf_r
@@ -205,7 +207,7 @@ pp__us_paths() {
   local pp__up_p pp__up_end=""
   while IFS= read -r -d '' pp__up_p; do
     pp__up_end=$pp__up_p
-    pp_us_base[$1$'\n'$pp__up_p]=1
+    [[ "$pp__up_p" == /* ]] || pp_us_base[$1$'\n'$pp__up_p]=1
   done < <(pp__up_rc=0
     git -C "$1" ls-tree -r -z --full-tree --name-only "$2" 2>/dev/null || pp__up_rc=$?
     printf '/%s\0' "$pp__up_rc")
