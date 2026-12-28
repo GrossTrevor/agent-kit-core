@@ -36,6 +36,8 @@
 #   kit-info notify-test             send the heartbeat's one line (zero counts) to the notifier: sent (exit 0), or not sent: why. Exit 0 only when sent
 #   kit-info result-schema           print the result schema (agent-kit-result/1) as it is
 #   kit-info result-check <file>     check a result file against it: silent (exit 0), or one `<path>: <reason>` line a problem (exit 1); exit 2 for a bad file or schema
+#   kit-info brief template          print the six parts of an agent's brief
+#   kit-info brief check <file>      check a brief has each part once and filled in: silent (exit 0), or one `<part>: <problem>` line each (exit 1); exit 2 for a file it can't read whole
 # The adapter: $KIT_ADAPTER, else <core>/../kit/adapter.conf (ADAPTER.md). Exit: 0 fine, 1 a FAIL, 2 usage.
 set -uo pipefail
 CORE_HOME=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)
@@ -1150,10 +1152,16 @@ cmd_result_check() {
   printf '%s\n' "$out"
   exit 1
 }
+cmd_brief() {
+  # shellcheck source=../lib/brief.sh
+  . "$CORE_HOME/lib/brief.sh" || die "lib/brief.sh didn't load"
+  ab_brief "$CORE_HOME" "$@"
+}
 
 case "${1:-}" in
   ""|show) cmd_show ;;
-  -h|--help|help) sed -n '3,39p' "$0" ;;
+  -h|--help|help) sed -n '3,41p' "$0" ;;
+  brief) shift; cmd_brief "$@" ;;
   result-schema) shift; cmd_result_schema "$@" ;;
   result-check) shift; cmd_result_check "$@" ;;
   notify-test) shift; cmd_notify_test "$@"; exit $? ;;
