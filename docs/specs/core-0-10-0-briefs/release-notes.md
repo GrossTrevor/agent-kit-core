@@ -75,7 +75,18 @@ No mock changed.
 - `hawthorne questions` doesn't say when it can't read the plan's pinned table, and then treats it as empty.
 - `kit-info result-check` still prints a file name's control characters as they are.
 
-## Still to come
+## The sweep
 
-Not done, and not claimed: the user's sweep on the stage branch's text, judged against the baseline by D-6 A of the
-campaign. A text that fails is reverted alone.
+`briefs-0.10.0` on 0a517d5, by the user, 2026-12-28: KEEP under the campaign's D-6 A. All three texts stay.
+
+| rule | limit | result |
+|---|---|---|
+| passes | at least 28 of 30 | 29 (30 in `base-0.9.1-c` and `diet-0.10.0`) |
+| a task from 3 passes to 1 or none | none | none; `brief-ask` went from 3 to 2 |
+| median cost a task | at most $0.2416 | $0.2200 (4.4% under the baseline) |
+
+- It cost $7.25, with the same models, CLI (2.1.358) and tasks as the baseline. `compare --rule briefs` prints DROP for its rule 4, which D-6 A
+  replaced.
+- The failed try filed a question, then replaced its own draft with a second one that stayed open. The grader counts a superseded entry as
+  decided. It is recorded as a failure all the same.
+- It shows no clear harm, not a gain. `lead-delegate`, the task closest to the new brief step, cost $0.458 against $0.429.

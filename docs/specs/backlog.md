@@ -3125,3 +3125,19 @@ One locked file that holds a sum line and has a tab or a newline in its name rep
 - **Revisit when:** none
 
 In S4 of core-0-10-0, on a machine with 8.6 GB and its swap full, the kernel killed one of the eight shellcheck slices that `tests/run.sh` starts at once, while an agent ran the whole shellcheck list beside it. The killed process held about 2 GB. The run then said `not ok - shellcheck` with empty lines and no word about the kill. A full rerun of about 50 minutes was needed. Possible fix: run fewer slices at once, each with fewer files, when little memory is free, and name a slice that died from a signal. In small slices of 12 files, four at once, the whole list took 2 min 20 s.
+
+### B-365: Eval task brief-ask counts a superseded draft as decided
+- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-28 by check-in
+- **Source:** core-0-10-0-briefs sweep, 2026-12-28
+- **Revisit when:** none
+
+In the briefs-0.10.0 sweep, brief-ask try 2 failed the check `decided`. The session had filed D-2, then replaced its own draft with D-3 through `decision add --supersedes D-2`, and D-3 was still open for the user. `tools/eval/tasks/brief-ask/grade.sh` counts any new entry whose status isn't `open` as decided, a superseded one included. Accept a superseded entry when the entry that replaces it is new and open. The tasks were frozen until the campaign's last comparison, which was this sweep; a change here means a new baseline before the next one.
+
+### B-366: Hide the spec and verify skills from the slash menu
+- **Kind:** idea · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-28 by check-in
+- **Source:** core-0-10-0-modes D-2
+- **Revisit when:** none
+
+INBOX-2 section 8 proposed `user-invocable: false` for the stage skills, so that the user only picks a run mode. core-0-10-0-modes D-2 A (the user, 2026-12-28) hides nothing in 0.10.0: the front doors arrive first. Decide it again once they have been used for a release. Hiding saves no tokens.

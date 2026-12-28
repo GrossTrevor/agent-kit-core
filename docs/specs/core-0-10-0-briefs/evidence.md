@@ -1,9 +1,9 @@
-READY for the sweep, then the merge: the last review approves and `agent-verify full` PASS at 5e339ab. Needs attention: D-4 was decided at night, and `fast` and `full` each failed once because the machine ran out of memory
+READY: the sweep passed (KEEP under D-6 A, 29 of 30), the last review approves and `agent-verify full` PASS at 5e339ab. Needs attention: `fast` and `full` each failed once because the machine ran out of memory
 
 # Evidence: core-0-10-0-briefs (campaign core-0-10-0, stage S4)
 
 Branch `ship/core-0-10-0-s4-core-0-10-0-briefs`, from `main` at 8c65b2d. Reviewed at c232436; `full` ran at 5e339ab, which adds only
-`docs/specs/backlog.md` to the reviewed code. After it comes only this file. Hawthorne run 20261228T160739Z.
+`docs/specs/backlog.md` to the reviewed code. After it come only this file and the check-in's docs: the sweep's result, D-4 and two backlog entries. Hawthorne run 20261228T160739Z.
 
 `kit-status core-0-10-0-briefs --line`, read before the spec was wrapped up:
 
@@ -13,9 +13,9 @@ core-0-10-0-briefs: tasks in progress · 4/4 tasks · M1 2026-12-27 missed · ne
 
 ## Needs attention
 
-1. **The sweep comes before the merge** (D-6 A of the campaign). It judges the three texts together. `release-notes.md` says how to
-   drop one alone.
-2. **D-4 was decided for you, at night** (`/decide core-0-10-0-briefs`). The `kit-info` help range in AGENTS.md moved with T1, not with
+1. **The sweep is done: keep all three texts** (D-6 A of the campaign). 29 of 30 passed, and the median cost is 4.4% under the baseline.
+   `release-notes.md` has the numbers.
+2. **D-4 was decided at night, and the user kept it** at the check-in. The `kit-info` help range in AGENTS.md moved with T1, not with
    T4: three locked tests compare it with `--help`. The plan's recount had missed them.
 3. **One sum file with a tab or a newline in its name turns a spec's pinned source flags into "didn't run".** On purpose, after
    review r2; the message doesn't name the file (B-363).

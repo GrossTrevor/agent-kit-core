@@ -58,10 +58,11 @@ The eval harness, its largest part, shipped in S1. The first sweeps passed 30 of
 **Timeline impact:** A: none. B: about an hour of the night. C: probably a second night.
 
 ### D-4: When does the kit-info range in AGENTS.md move to 3,41?   [blocks: T1]  [reversible: yes]
-**Status:** decided-by-hawthorne · **Raised:** 2026-12-28 by hawthorne · **Decided:** 2026-12-28
+**Status:** decided · **Raised:** 2026-12-28 by hawthorne · **Decided:** 2026-12-28
+**Answer (user):** Keep A, by the user, 2026-12-28.
+**Unblocked:** T1
 **Answer (Hawthorne, review in the morning):** Option A. three locked tests compare AGENTS.md with the help output, so the line belongs with T1's change
   To reverse: revert the one-line AGENTS.md commit on the stage branch (cost: one commit, no other file)
-**Unblocked:** T1
 **Why it matters now:** T1's two new help lines move the range. Locked tests compare AGENTS.md with the help output, so T1's verify command and every fast run stay red until AGENTS.md follows.
 **Context:**
 - plan.md gives AGENTS.md to T4, which depends on T1 to T3. Its recount says no test compares the range with AGENTS.md. That is wrong: `tests/test-kit-info-notify-test.sh`, `tests/test-slots-kit-info.sh` and `tests/test-tools-check.sh` do.
