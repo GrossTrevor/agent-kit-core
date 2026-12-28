@@ -55,6 +55,17 @@ Rules:
   | T1 | M | - | M1 | Order schema and migration | 1.1, 1.2 |
   | T2 | S | T1 | M1,M2 | Order API | 2.1 |
   ```
+- When a task must change an existing test, fixture or snapshot, or a file whose sum one of them holds, add a
+  `## Pinned locked edits` table with exactly these columns, each row starting at the left margin, one row for each
+  file and task. `file` is the test, fixture or snapshot, never the source. Leave the table out when there is none.
+  ```
+  | file | task | change |
+  |---|---|---|
+  | tests/fixtures/sums.sha256 | T1 | sum lines: docs/api.md |
+  | tests/orders.test.ts | T2 | the two cases that expect the old total |
+  ```
+  A `change` that starts `sum lines:` lists source files, comma-separated, and opens only their sums. Name every row
+  under `## Needs attention` too: an unattended night opens these files, so the user reads them first.
 - End with a mermaid DAG.
 - Last, run `kit-status set <slug> phase planned`. It imports the table and refuses bad sizes, unknown
   deps, unknown milestones and cycles. Fix the plan and rerun until it passes; say so if it can't.
