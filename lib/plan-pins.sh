@@ -199,6 +199,20 @@ pp__us_open() {
   (( pp__uo_whole && (! pp__uo_bounded || pp__uo_listed) ))
 }
 
+# pp__us_paths <repo> <base>: adds repo<newline>path to the caller's pp_us_base for each path on the base. Exit 1 when
+# they can't all be listed: asking path by path reads a failed lookup as "not there".
+pp__us_paths() {
+  local pp__up_p pp__up_end=""
+  while IFS= read -r -d '' pp__up_p; do
+    pp__up_end=$pp__up_p
+    pp_us_base[$1$'\n'$pp__up_p]=1
+  done < <(pp__up_rc=0
+    git -C "$1" ls-tree -r -z --full-tree --name-only "$2" 2>/dev/null || pp__up_rc=$?
+    printf '/%s\0' "$pp__up_rc")
+  # No path on a tree starts with /, so only the exit status can be this.
+  [[ "$pp__up_end" == /0 ]]
+}
+
 # pp_unflagged_sources <slug> <plan text> <root> <cfgroot> "<ids>": task<TAB>source<TAB>locked file for each path a task
 # owns whose sum a locked file holds, when no row pins that line to it. Paths are written as plan.md writes them.
 # Exit 1 when that can't be told. Run it in a subshell: it turns nocasematch off.
@@ -206,7 +220,8 @@ pp_unflagged_sources() {
   local pp_us_plan=$2 pp_us_root=$3 pp_us_cfg=$4 pp_us_pins pp_us_repos="" pp_us_id pp_us_owns pp_us_f pp_us_r pp_us_n
   local pp_us_repo pp_us_rel pp_us_pre pp_us_file pp_us_name pp_us_end pp_us_lock pp_us_key pp_us_seen=$'\n' pp_us_out=""
   local -a pp_us_ids=() pp_us_srcs=()
-  local -A pp_us_sums=()
+  local pp_us_line pp_us_b
+  local -A pp_us_sums=() pp_us_base=() pp_us_listed=()
   shopt -u nocasematch
   read -ra pp_us_ids <<<"$5" || return 1
   pp_us_pins=$(pp_table <<<"$pp_us_plan" 2>/dev/null) || pp_us_pins=""
@@ -229,7 +244,14 @@ pp_unflagged_sources() {
       if [[ -z "${pp_us_sums[$pp_us_repo]+x}" ]]; then
         pp_us_sums[$pp_us_repo]=$(pp_sum_files "$pp_us_repo" "$pp_us_cfg") || return 1
       fi
-      while IFS=$'\t' read -r pp_us_file pp_us_name; do
+      if [[ "$pp_us_rel" == *[*?[]* && -z "${pp_us_listed[$pp_us_repo]+x}" ]]; then
+        pp_us_b=$(base_ref "$pp_us_repo" "$pp_us_cfg") && [[ -n "$pp_us_b" ]] || return 1
+        pp__us_paths "$pp_us_repo" "$pp_us_b" || return 1
+        pp_us_listed[$pp_us_repo]=1
+      fi
+      # Split by hand: a tab in IFS would strip one that ends the name, which the guard keeps.
+      while IFS= read -r pp_us_line; do
+        pp_us_file=${pp_us_line%%$'\t'*} pp_us_name=${pp_us_line#*$'\t'}
         [[ -n "$pp_us_file" ]] || continue
         pp_us_srcs=()
         if [[ "$pp_us_name" == "$pp_us_rel" || "$pp_us_name" == */"$pp_us_rel" ]]; then
@@ -239,8 +261,7 @@ pp_unflagged_sources() {
           pp_us_end=$pp_us_name
           while :; do
             # shellcheck disable=SC2053  # the owned glob, matched as text: the shell never expands it
-            if [[ "$pp_us_end" == $pp_us_rel ]] \
-              && git -C "$pp_us_repo" cat-file -e "$(base_ref "$pp_us_repo" "$pp_us_cfg"):$pp_us_end" 2>/dev/null; then
+            if [[ "$pp_us_end" == $pp_us_rel && -n "${pp_us_base[$pp_us_repo$'\n'$pp_us_end]+x}" ]]; then
               pp_us_srcs+=("$pp_us_end")
             fi
             [[ "$pp_us_end" == */* ]] || break

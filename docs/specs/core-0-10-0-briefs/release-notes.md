@@ -50,8 +50,8 @@ Each commit holds its own sums in `tests/fixtures/render-0.4.0.sha256`, and each
 From `git diff --name-only main HEAD -- tests/`:
 
 - New: `tests/test-brief-check-0-10-0.sh`, `tests/test-plan-pins-sources-0-10-0.sh`,
-  `tests/test-brief-text-planner-0-10-0.sh`, `tests/test-brief-text-ship-0-10-0.sh` and
-  `tests/test-brief-text-hawthorne-0-10-0.sh`.
+  `tests/test-brief-text-planner-0-10-0.sh`, `tests/test-brief-text-ship-0-10-0.sh`,
+  `tests/test-brief-text-hawthorne-0-10-0.sh` and `tests/test-brief-review-r1-0-10-0.sh`.
 - The user's locked edit: `tests/fixtures/render-0.4.0.sha256`, in the three commits above.
 
 No mock changed.
