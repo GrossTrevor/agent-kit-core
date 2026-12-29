@@ -3207,3 +3207,11 @@ Two small things from the reviews of core-0-10-0-modes. The property test in `te
 - **Revisit when:** none
 
 A Hawthorne run's guard reads the text of a whole Bash command as commands. On 2026-12-28 it refused heredocs that held shell source with `git -C "$MAIN" ...`, and a `grep` whose pattern held `git -C`, as a git option it can't resolve. Nothing was lost, since the agents then used the Edit and Read tools as their brief says, but the message tells them to park the task, which isn't meant for a search or an edit. Possible fix: say in the message that text belongs in the file tools.
+
+### B-375: Count the decision judge's agreement and no-answers across runs in kit-metrics
+- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-29
+- **Source:** core-0-10-0-judge, out of scope
+- **Revisit when:** none
+
+core-0-10-0-judge records in each run file, for every overnight decision put to the judge, the lead's option, the judge's option, its confidence and the outcome, and the morning report shows them. Nothing counts them across runs, so nobody can see whether the judge ever disagrees, or how often a night parked a task because it gave no answer. Add both counts to `kit-metrics`, from the run files. About one decision a night is made, so it needs a few weeks of runs with the key set before it says anything.

@@ -1,0 +1,20 @@
+diff --git a/tests/fixtures/kit-info-defaults.tsv b/tests/fixtures/kit-info-defaults.tsv
+index ea55be1..b0a7eb1 100644
+--- a/tests/fixtures/kit-info-defaults.tsv
++++ b/tests/fixtures/kit-info-defaults.tsv
+@@ -109,4 +109,5 @@ SCAN_EXCLUDES_UNTRACKED
+ SECOND_OPINION_NAME	Codex
+ SECOND_OPINION_CMD	codex review --base <base>
+ SECOND_OPINION_ASK_CMD	codex exec --skip-git-repo-check "<prompt>"
++DECISION_JUDGE_CMD
+ TASK_SIZE_NOTE	~200 changed lines per task
+diff --git a/tests/fixtures/kit-info-full.tsv b/tests/fixtures/kit-info-full.tsv
+index 1d9e3bc..77fbcff 100644
+--- a/tests/fixtures/kit-info-full.tsv
++++ b/tests/fixtures/kit-info-full.tsv
+@@ -109,4 +109,5 @@ SCAN_EXCLUDES_UNTRACKED
+ SECOND_OPINION_NAME	Codex
+ SECOND_OPINION_CMD	codex review --base <base>
+ SECOND_OPINION_ASK_CMD	codex exec --skip-git-repo-check "<prompt>"
++DECISION_JUDGE_CMD
+ TASK_SIZE_NOTE	~200 changed lines per task
