@@ -3141,3 +3141,12 @@ In the briefs-0.10.0 sweep, brief-ask try 2 failed the check `decided`. The sess
 - **Revisit when:** none
 
 INBOX-2 section 8 proposed `user-invocable: false` for the stage skills, so that the user only picks a run mode. core-0-10-0-modes D-2 A (the user, 2026-12-28) hides nothing in 0.10.0: the front doors arrive first. Decide it again once they have been used for a release. Hiding saves no tokens.
+
+### B-367: hawthorne takes a nested bullet that starts with verify: as the task's verify command
+- **Kind:** kit-issue · **Size:** S · **Target:** none
+- **Status:** open · **Filed:** 2026-12-28 by check-in
+- **Versions:** core 0.9.1, web-agent-kit 2026.11.25
+- **Source:** core-0-10-0-modes prep of S5
+- **Revisit when:** none
+
+`hw_plan_verifies` (`lib/hawthorne/run.sh`) reads any line under a task's heading that starts with `verify:`, at any indent, and the last one wins. In core-0-10-0-modes, a nested bullet about the verify skill ("verify: the table has a row for `ratchet`") replaced T3's real command, so the run file said T3's verify command was `ratchet`, and the overlay got an allow rule for it. Nothing warned: it was seen by reading the dry run, and the plan was reworded. Fix: take only a top-level bullet, or keep the first one, and have `hawthorne questions` name a task with two.
