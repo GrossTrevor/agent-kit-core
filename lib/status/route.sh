@@ -1,6 +1,6 @@
 # shellcheck shell=bash
 # shellcheck disable=SC2154,SC2016  # MAIN, SPECS_DIR, PREFIX, ... come from store.sh; single quotes hold jq
-# kit-status route: the next step of a spec for a mode (core-0-10-0-modes). Read-only. What couldn't be read is never
+# kit-status route: the next step of a spec or a campaign for a mode (core-0-10-0-modes). Read-only. What couldn't be read is never
 # taken for "no run": it ends in exit 2 or in `refused`.
 
 # owner_step's words for a run (view.jq), so route and the other screens can't differ.
@@ -141,8 +141,88 @@ _rt_spec() {  # <attended|hawthorne> <slug> → one JSON object
   _rt_emit "$slug" "$mode" "$step" "$action" "$reasons" "$notes"
 }
 
+# A run file cut to what the view reads. Damaged is never "still running".
+_rt_stage_run() {  # <stage> <run file> → {id, over, stop_reason, ...}
+  jq -ces --arg id "$1" 'if length == 1 and (.[0] | type) == "object" and .[0].schema == 1 and (.[0].tasks | type) == "array"
+    then .[0] | {id: $id, over: ((.finished_at // "") != ""), stop_reason, total: (.tasks | length),
+      done: ([.tasks[] | select(.status == "done")] | length), parked: ([.tasks[] | select(.status == "parked")] | length),
+      spent_usd: (.spent_usd // 0)}
+    else error("run") end' "$2" 2>/dev/null
+}
+
+_rt_campaign() {  # <name> → one JSON object
+  local name=$1 md="$MAIN/$SPECS_DIR/$1/campaign.md" st="$MAIN/.agent/moab/$1/campaign.json"
+  local d state rows id status run f r runs="" sha="" now approved out="" step action refs ref
+  for d in "$MAIN/.agent" "$MAIN/.agent/moab" "$MAIN/.agent/moab/$name" "$MAIN/.agent/moab/archive" "$MAIN/.agent/moab/archive/$name"; do
+    [[ ! -d "$d" || -x "$d" ]] || die "can't read $d"
+  done
+
+  if [[ ! -e "$st" && ! -L "$st" ]]; then
+    if [[ -e "$MAIN/.agent/moab/archive/$name/campaign.json" ]]; then _rt_emit "$name" moab 'done' nothing; return; fi
+    if [[ -f "$md" ]]; then _rt_emit "$name" moab plan "/moab plan $name"; return; fi
+    if main_is_repo; then
+      refs=$(git -C "$MAIN" for-each-ref --format='%(refname)' refs/heads 2>/dev/null) || die "git failed in $MAIN"
+      while IFS= read -r ref; do
+        [[ -n "$ref" ]] || continue
+        out=$(git -C "$MAIN" ls-tree --name-only "$ref" -- "$SPECS_DIR/$name/campaign.md" 2>/dev/null) || die "git failed in $MAIN"
+        [[ -z "$out" ]] || { _rt_emit "$name" moab plan "/moab plan $name" "" "its campaign.md is only on branch ${ref#refs/heads/}"; return; }
+      done <<<"$refs" || die "couldn't read the branches of $MAIN"
+    fi
+    [[ ! -e "$(status_file "$name")" && ! -d "$MAIN/$SPECS_DIR/$name" ]] || out="$name is a spec: a campaign needs its own name"
+    _rt_emit "$name" moab new "/moab plan $name" "" "$out"; return
+  fi
+
+  state=$(jq -cs 'if length == 1 and (.[0] | type) == "object" and .[0].schema == 1 and (.[0].stages | type) == "array"
+    and all(.[0].stages[]; type == "object" and (.id | type) == "string" and (.status | type) == "string")
+    then .[0] else error("state") end' "$st" 2>/dev/null) || die "can't read $st: it is damaged or from a newer kit"
+  rows=$(jq -r '.stages[] | select(.status == "running" or .status == "prepped")
+    | [.id, .status, (.run // "" | tostring)] | join("\u001f")' <<<"$state") || die "couldn't read $st"
+  while IFS=$'\x1f' read -r id status run; do
+    [[ -n "$run" ]] || continue
+    [[ "$run" =~ ^[A-Za-z0-9._-]+$ ]] || die "can't read $st: stage $id has a run id that isn't one"
+    f="$MAIN/.agent/hawthorne/run-$run.json"
+    [[ -e "$f" || -L "$f" ]] || continue
+    r=$(_rt_stage_run "$id" "$f") || die "can't read $f: it is damaged"
+    [[ "$status" != running ]] || runs+=$r$'\n'
+  done <<<"$rows" || die "couldn't read the stages of '$name'"
+
+  # As campaign_view has it: a campaign.md that is gone or unreadable counts as edited.
+  [[ ! -f "$md" ]] || sha=$(sha256sum "$md" 2>/dev/null | cut -d' ' -f1) || sha=""
+  now=$(campaign_now) || exit 2
+  # Its exit status is that of the last run it looked at, approved or not; bad output fails --argjson below.
+  approved=$(kc_approved_runs "$MAIN" "$st")
+  # `moab status` records an ended run before it looks (mb_sync). Nothing may be written here, so only in memory.
+  out=$(printf '%s\n' "$state" "$runs" | jq -rn -L "$CORE_HOME/lib/moab" --arg name "$name" --argjson now "$now" \
+    --arg sha "$sha" --argjson approved "$approved" 'include "view";
+    input as $s0
+    | (reduce (inputs | select(.over)) as $r ($s0;
+        (.stages[] | select(.id == $r.id and .status == "running")) |= (
+          .status = (if $r.stop_reason == "stopped" then "stopped" else "finished" end)
+          | .finished_at = (if $r.stop_reason == "stopped" then null else $now end)
+          | .outcome = ($r | {stop_reason, total, done, parked, spent_usd}))
+        | if .status == "running" and all(.stages[]; .status != "running") then .status = "approved" else . end)) as $s
+    | ($s | view) as $v
+    | def waits($start): first($v.waiting[] | select(startswith($start))) // null;
+      def of($status; $words): first($s.stages[] | select(.status == $status) | waits("\(.id) \($words)") // empty) // null;
+    (waits("approve campaign.md from your own shell: ") // waits("campaign.md changed since you approved it: ")
+      // waits("the campaign is paused: ")) as $first
+    | if $v.running then
+        ["working", "stage \($v.running) is running (run \(first($s.stages[] | select(.id == $v.running)).run)): moab status \($name)"]
+      elif $first then ["yours", $first]
+      elif $v.checkin_due then ["checkin", "/moab checkin \($name)"]
+      else (of("stopped"; "was stopped mid-stage: ") // of("prepped"; "is prepared")) as $stage
+        | if $stage then ["yours", $stage]
+          elif $v.stages_done == $v.stages_total then ["close", "/moab close \($name)"]
+          else ["checkin", "/moab checkin \($name)"] end
+      end
+    | map(gsub("[[:cntrl:]]"; " ")) | join("\u001f")') || die "couldn't read campaign $name (kit bug, or a damaged state file)"
+  IFS=$'\x1f' read -r step action <<<"$out"
+  [[ -n "$step" ]] || die "couldn't read campaign $name"
+  _rt_emit "$name" moab "$step" "$action"
+}
+
 cmd_route() {
-  local use="usage: kit-status route attended|hawthorne <slug>... [--json]" json=false mode="" a all="" out
+  local use="usage: kit-status route attended|hawthorne|moab <name>... [--json]" json=false mode="" a all="" out
   local -a names=()
   for a in "$@"; do
     case "$a" in
@@ -154,6 +234,10 @@ cmd_route() {
   case "$mode" in
     attended) (( ${#names[@]} == 1 )) || die "$use (attended takes one slug)" ;;
     hawthorne) (( ${#names[@]} >= 1 )) || die "$use" ;;
+    moab)
+      (( ${#names[@]} == 1 )) || die "$use (moab takes one campaign)"
+      # `moab`'s own rule, so `new` never invites a name it refuses.
+      [[ "${names[0]}" =~ ^[a-z0-9][a-z0-9-]*$ ]] || die "a campaign name is lowercase letters, digits and dashes" ;;
     *) die "$use" ;;
   esac
   for a in "${names[@]}"; do
@@ -162,7 +246,8 @@ cmd_route() {
   if main_is_repo; then git -C "$MAIN" for-each-ref --count=1 >/dev/null 2>&1 || die "git failed in $MAIN"; fi
   # Nothing is printed until every name has its step.
   for a in "${names[@]}"; do
-    out=$(_rt_spec "$mode" "$a") || exit 2
+    if [[ "$mode" == moab ]]; then out=$(_rt_campaign "$a") || exit 2
+    else out=$(_rt_spec "$mode" "$a") || exit 2; fi
     all+=$out$'\n'
   done
   if [[ $json == true ]]; then jq -s . <<<"$all" || die "couldn't print the steps"
