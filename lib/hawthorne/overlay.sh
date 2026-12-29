@@ -333,17 +333,23 @@ cmd_lint_overlay() {
   exit 2
 }
 
-# The reviewer's second-opinion commands, checked as a run would run them (<base> the run's base, <repo> ., <prompt> x)
-# against what a run never does. A refused one is a REFUSED row and a refused line in $1; it is never an allow rule.
-hw_dry_run_second_opinion() {  # hw_dry_run_second_opinion <tsv>: adds to HW_SO_REFUSED
-  local key cmd why
-  for key in SECOND_OPINION_CMD SECOND_OPINION_ASK_CMD; do
+# The reviewer's second-opinion commands and the decision judge's, filled as a run would fill them (<base> the run's
+# base, <repo> ., the rest x) and checked against what a run never does. A refused one is a REFUSED row and a refused
+# line in $1; it is never an allow rule.
+hw_dry_run_second_opinion() {  # hw_dry_run_second_opinion <tsv>: adds to HW_SO_REFUSED and HW_JUDGE_REFUSED
+  local key cmd why who
+  for key in SECOND_OPINION_CMD SECOND_OPINION_ASK_CMD DECISION_JUDGE_CMD; do
     cmd=$(ka_get "$key"); [[ -n "$cmd" ]] || continue
     cmd=${cmd//<base>/${BASE:-main}}; cmd=${cmd//<repo>/.}; cmd=${cmd//<prompt>/x}
+    who="the reviewer's second opinion"
+    if [[ "$key" == DECISION_JUDGE_CMD ]]; then
+      cmd=${cmd//<schema>/x}; cmd=${cmd//<out>/x}; who="the decision judge"
+    fi
     why=$(hw_forbidden "$cmd") || continue
-    printf '%-42s %-10s %s (%s)\n' "$cmd" REFUSED "a run never does this: $why" "the reviewer's second opinion, $key"
+    printf '%-42s %-10s %s (%s)\n' "$cmd" REFUSED "a run never does this: $why" "$who, $key"
     printf '%s\t%s\t%s\t%s\n' "$cmd" refused "$why" "$key" >> "$1"
-    HW_SO_REFUSED=$((HW_SO_REFUSED + 1))
+    if [[ "$key" == DECISION_JUDGE_CMD ]]; then HW_JUDGE_REFUSED=$((HW_JUDGE_REFUSED + 1))
+    else HW_SO_REFUSED=$((HW_SO_REFUSED + 1)); fi
   done
   return 0
 }
@@ -378,7 +384,7 @@ cmd_dry_run() {
     esac
   done < "$HW_DIR/.needed"
   rm -f "$HW_DIR/.needed"
-  HW_SO_REFUSED=0; hw_dry_run_second_opinion "$tsv"; n_no=$((n_no + HW_SO_REFUSED))
+  HW_SO_REFUSED=0; HW_JUDGE_REFUSED=0; hw_dry_run_second_opinion "$tsv"; n_no=$((n_no + HW_SO_REFUSED + HW_JUDGE_REFUSED))
   say ""
   local bad_files bf msg
   bad_files=$(hw_settings_bad) || die "can't list the settings files"
@@ -392,6 +398,7 @@ cmd_dry_run() {
   say "'sandboxed' means no rule matches; auto mode's classifier can still review it, and that can't be predicted here."
   (( n_no == 0 )) || say "A task that needs a refused or denied command parks at that step, and the user gets the exact command in the report."
   (( HW_SO_REFUSED == 0 )) || say "The reviewer writes \"$(ka_get SECOND_OPINION_NAME) second opinion: NOT RUN\" for a refused second opinion."
+  (( HW_JUDGE_REFUSED == 0 )) || say "With the decision judge's command refused, hawthorne decide refuses every decision, and its task parks."
   say "Then: hawthorne overlay"
 }
 

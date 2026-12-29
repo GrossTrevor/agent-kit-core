@@ -658,6 +658,7 @@ cmd_health() {
     kc_workdays "$a" >/dev/null || hline FAIL adapter "FORECAST_WORKDAYS '$a' must name days, mon to sun, single or ranges (mon-fri), comma-separated: every day is counted"
   fi
   health_second_opinion
+  health_judge
   health_task_size
   [[ -f "$(ka_get MORNING_ACTIONS_TEMPLATE)" ]] || hline FAIL adapter "MORNING_ACTIONS_TEMPLATE $(ka_get MORNING_ACTIONS_TEMPLATE) doesn't exist"
   if [[ -n "$(ka_get HANDOFF_TEMPLATE)" ]]; then
@@ -895,6 +896,16 @@ health_second_opinion() {
   if [[ -z "$name" && ( -n "$cmd" || -n "$ask" ) ]]; then
     hline FAIL adapter "SECOND_OPINION_NAME must be non-empty while SECOND_OPINION_CMD or SECOND_OPINION_ASK_CMD is set"
   fi
+}
+
+# health_judge: the decision judge's command, by the reader `hawthorne decide` uses. "ok" also shows the check ran.
+health_judge() {
+  local line="" why
+  IFS= read -r line < <(
+    # shellcheck source=../lib/hawthorne/policy.sh
+    . "$CORE_HOME/lib/hawthorne/policy.sh" 2>/dev/null && . "$CORE_HOME/lib/hawthorne/judge.sh" 2>/dev/null &&
+      if why=$(hw_judge_cmd x x x 2>/dev/null); then echo ok; else echo "$why"; fi )
+  [[ "$line" == ok ]] || hline FAIL adapter "${line:-DECISION_JUDGE_CMD could not be checked: lib/hawthorne/judge.sh or policy.sh is missing or broken}"
 }
 
 # health_task_size: TASK_SIZE_NOTE is a sentence fragment in the planner and WORKFLOW-RULES. One FAIL line when it is

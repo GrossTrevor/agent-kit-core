@@ -143,6 +143,7 @@ list key (`l`) replaces the default, and an added key (`a`) adds to it.
 | `SECOND_OPINION_ASK_CMD` (0.8.0) | `codex exec --skip-git-repo-check "<prompt>"` | kit | optional: the second opinion that takes a prompt (`<prompt>`, `<base>`, `<repo>`), for the reviewer, /decide and /formal-model; empty for none |
 | `TASK_SIZE_NOTE` (0.8.0) | `~200 changed lines per task` | kit | optional: the planner's and WORKFLOW-RULES' task-size rule, for a kit whose own rule is stricter. At the default the planner reads as in 0.7.0, and WORKFLOW-RULES' "Small tasks (~200 lines)" reads "Small tasks (~200 changed lines per task)" |
 | `NOTIFY_ACTIONS` (0.9.0) | (none) | kit | optional: set it (e.g. `on`) to push the user only when they have an action: approval, input or sign-in needed, and Hawthorne's halftime |
+| `DECISION_JUDGE_CMD` (0.10.0) | (none) | kit | optional: an independent judge of a run's decisions (`<prompt>`, `<schema>`, `<out>`, all required; see ADAPTER.md, A run's overlay). A kit that sets it also allows the command in its settings, and excludes it from the sandbox when it needs a login the sandbox hides |
 | `PROJECT_NOTES_FILE` (0.6.0) | `AGENTS.md` | kit | optional: the file /onboard writes project facts into, such as `CLAUDE.local.md` |
 | `WEAKENED_ENV`, `WEAKENED_FILES` (existing) | (as before) | kit | list `AGENT_SKIP_VERIFY_GATE`, `AGENT_VERIFY_SKIP` and `.agent/allow-test-edits`; health WARNs when the Stop-gate variable or the allow-test-edits file is missing from the lists (it doesn't check `AGENT_VERIFY_SKIP`, but list it anyway) |
 
