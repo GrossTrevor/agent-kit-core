@@ -16,6 +16,7 @@
 # core-0-10-0-modes added the front door, the estimate and the follow-up kind to the moab skill (IB-8, B-230, B-269), so those two sums are updated (the user's).
 # core-0-7-0-status T23 described 0.7.0's kit-status changes in the status, hawthorne and decide skills, so those six sums are updated.
 # core-0-8-0-review T1 put the second opinion's keys into the reviewer, decide and formal-model sources (C-27, IA-11.1), so those six sums are updated.
+# core-0-10-0-modes added the estimate to the planner agent's last step (B-230), so those two sums are updated (the user's).
 # core-0-8-0-lean T1 added the lean-code, advisory-bloat and backlog lines to the implementer, reviewer, hawthorne, moab and ship sources and TASK_SIZE_NOTE to the planner (IA-8, C-43, B-54), so those eleven sums are updated (the workspace planner renders as before).
 # core-0-8-1 T3 and T6 added --why-file to the moab skill (B-123) and the second opinion's 10-minute bound to the reviewer, decide and formal-model sources (B-95), so those eight sums are updated.
 # core-0-8-2 T3 added the second review and the not-ready finish to the hawthorne skill (B-134) and squash merges to the moab skill (B-133), so those four sums are updated.
@@ -27,7 +28,7 @@
 # core-0-10-0-context: shorter descriptions in the decide, hawthorne, moab, onboard and status skills, so those ten sums are updated (the user's, D-2 A).
 # core-0-10-0-briefs added the checked agent briefs to the ship skill (IB-13), so those two sums are updated (the user's, D-2 A).
 d250753bbe1390a6a5fcf5ed3b004d8b22cbd4d4391d52c028591e14a8d5dd40  web/agents/implementer.md
-352a52a5e01d691f7571df51b6011f20334b54b4bbb1d41b144770de084927bd  web/agents/planner.md
+8d79fa89feb154d53c12336d77527df02df9bd5e7c3de4a4841902e04b6b7912  web/agents/planner.md
 4465f8c369faa9d3cf3a164fd35321bfa1ce48db61399f9d649b7ab5198b389f  web/agents/reviewer.md
 5e46e3556ab3cfa433275703263cae38cc737b5a57ab57aec555df9854038301  web/agents/test-writer.md
 fcdce663282a9c18b00bbd683371700b2ecd6ac0a068533cfe028ecc1dc0e072  web/agents/verifier.md
@@ -41,7 +42,7 @@ d94512be13861326b093f17a6dbe322bb887c6fb38624baa613ff1c8dfda9ec8  web/skills/haw
 0d3df330b0c387433e0615d898eeba7b35f69e21911ab06b89d6c5ec38d4742a  web/skills/status/SKILL.md
 29bed5d4e17395a6bd2cafdc73bd650a82549fcd6998fc983d26b60afed5bafc  web/skills/verify/SKILL.md
 d951b6a70fc7c218ae93d98917d0e6e82f1dbf1f984071ea41ea61883fd6eab8  workspace/agents/implementer.md
-076516af4de0198003e523e2c7152be7bdf688601d29104423ca8a01911bf3e1  workspace/agents/planner.md
+fde0c4ee0a2eccf0511c2923dfb9bc0c1b515061604a3a32883fb7024fa2e00b  workspace/agents/planner.md
 777664d167af1719e6b23c7458f790964a6dc4b2730628cc8b4ccc1c26634272  workspace/agents/reviewer.md
 bd728640dfdca9f37f1d26938647ca0abe34d220694a40218350b8188a91ab26  workspace/agents/test-writer.md
 e3e0b1a1704d3539f8e899526ae86fbf8fb94719011573bfbcc6854ae6df602f  workspace/agents/verifier.md
