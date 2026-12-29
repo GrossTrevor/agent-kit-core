@@ -2,7 +2,7 @@
 name: moab
 description: Experimental. A campaign over several nights. /moab plan writes it, /moab checkin clears last night and prepares tonight. Also /moab status, stop, resume and close. Use for /moab, or for work bigger than one night to run unattended.
 ---
-# /moab plan <campaign> | checkin <campaign> | status | stop | resume | close  (experimental)
+# /moab <goal | campaign> | plan <campaign> | checkin <campaign> | status | stop | resume | close  (experimental)
 
 Named after the desert beyond the trail. A campaign is a chain of nights. Each night is one Hawthorne stage, and every
 morning the user checks in for about ten minutes. Hawthorne's rules hold on every night: you are the lead there, and the
@@ -23,6 +23,21 @@ shell, the user runs `moab approve`, `moab preflight`, `moab start` and `moab re
 Claude Code. Give each as a step marked `(in your own terminal)` (CORE-RULES, Copy-ready steps).
 
 ---
+## /moab <goal | campaign>
+The front door. A first word that is `plan`, `checkin`, `status`, `stop`, `resume` or `close` is that form below, never a goal.
+A name is one word of lowercase letters, digits and dashes. With one, run `kit-status route moab <campaign>` and do the step it
+prints:
+- `new`: there is no such campaign. Ask whether it's a new one or a typing mistake before you write anything.
+- `plan`: go on with `plan` below.
+- `yours`: give the user each command it names as a step marked `(in your own terminal)`, and stop.
+- `working` and `done`: say so, and stop.
+- `checkin`: go on with `checkin` below. `close`: go on with `close` below, once the user agrees.
+
+Anything else is a goal in plain words. Agree a campaign name with the user, then go on with `plan`. Never put the goal's words
+on a command line. When `kit-status` doesn't know `route` (an older kit), go by `moab status <campaign>`. On any other error,
+show it and stop.
+
+---
 ## /moab plan <campaign>
 With the user, on the base branch, in one sitting. The goal is a campaign that runs without needing to ask anything.
 
@@ -33,13 +48,16 @@ With the user, on the base branch, in one sitting. The goal is a campaign that r
    - **Scope limits**.
    - **Budget**: days (check-ins included), hours a night, and optionally USD a night and in total.
    - **Stages**, each one night of work. A stage covers specs (`slug`, or `slug: T1 T2` for some tasks) and has
-     dependencies and exit criteria that can be checked at the end of the night.
+     dependencies and exit criteria that can be checked at the end of the night. For each spec that has a plan, show the
+     user `kit-status estimate <slug>` with what it is based on, and propose the number of stages from it. The user
+     confirms the number.
    - **Risks**, **Rollback**, and **Delegation** (what may be decided overnight and what must be parked).
    - **Decisions up front**.
 
    A stage too big for one night gets split, not stretched.
-3. A stage whose spec doesn't exist yet: write it with `/{{SKILL_SPEC}}`, and the user approves it there. A campaign
-   never approves its own specs.
+3. A stage whose spec doesn't exist yet: write it with `/{{SKILL_SPEC}}`, and the user approves it there: stop
+   and give them that step. Go on when `kit-status route hawthorne <slug>` no longer says `yours`. A campaign never approves
+   its own specs.
 4. Every open question goes through `kit-status decision add <campaign>` as a decision brief, then `/decide <campaign>`.
    `moab approve` refuses while one is open.
 5. `moab lint <campaign>` until it passes, then `moab init <campaign>`. Then tell the user to read campaign.md and run
@@ -102,7 +120,7 @@ Every morning, about ten minutes. `moab checkin <campaign>` prints everything in
 
 ## A night's stage (you as Hawthorne's lead)
 Before the first task, read the campaign's journal: `moab journal <campaign>`. While working, record what the next
-nights need to know with `moab journal <campaign> add decision|lesson|dead-end|quirk --text "..."`. Use a file through
+nights need to know with `moab journal <campaign> add decision|lesson|dead-end|quirk|follow-up --text "..."`. Use a file through
 `--file` for text that names a deploy command or env file. Before finishing, check each exit criterion and record it:
 `moab exit <campaign> <stage> <n> pass|fail --note "..."`. Never mark a criterion as passing without checking it.
 
