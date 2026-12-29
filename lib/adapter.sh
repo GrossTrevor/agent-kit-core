@@ -125,6 +125,7 @@ KA_KEYS=(
   "SECOND_OPINION_NAME|s|Codex|what the reviewer, /decide and /formal-model call the second opinion (read at render time)"
   "SECOND_OPINION_CMD|s|codex review --base <base>|the reviewer's second opinion on committed work: <base>, <repo> (empty: none; read at render time)"
   "SECOND_OPINION_ASK_CMD|s|codex exec --skip-git-repo-check \"<prompt>\"|a second opinion that takes a prompt: <prompt>, <base>, <repo>; the reviewer, /decide and /formal-model (empty: none; read at render time)"
+  "DECISION_JUDGE_CMD|s||an independent judge of a run's decisions: <prompt>, <schema>, <out>, all required (empty: none)"
   "TASK_SIZE_NOTE|s|~200 changed lines per task|the planner's and WORKFLOW-RULES' task-size rule, one phrase (required; read at render time)"
 )
 KA_FUNCTIONS=(kit_health kit_credentials_ok_for kit_list_repos kit_overlay_candidates kit_tool_hint kit_probe_tool kit_install_tool kit_project_name)
