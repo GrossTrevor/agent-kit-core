@@ -6,6 +6,7 @@
 # lines it computes. Taken from the sources as 0.4.0 shipped them, before core-pipeline-places T5 changed any
 # template. A later spec that changes a source, or a mock value a render reads, updates this file in the same commit.
 # core-status-people T8 changed the decide and hawthorne skills (the floor), so those four sums are updated.
+# core-0-10-0-modes added the front door to the ship skill (IB-8), so those two sums are updated (the user's).
 # core-0-6-1 T6 changed the hawthorne skill (FB-2: a new ship branch is cut from <start>, never the base by name), so those two sums are updated.
 # core-0-6-1 T6 review r1 (finding 9) made the hawthorne skill's step 1 sentence whole, so those two sums are updated again.
 # core-0-6-1 T16 added the one-git-command-per-call line to the implementer and test-writer agents, so those four sums are updated.
@@ -33,7 +34,7 @@ fcdce663282a9c18b00bbd683371700b2ecd6ac0a068533cfe028ecc1dc0e072  web/agents/ver
 50bd69bc713373712eb92c727da86b2f4d029298ee665c549b81dc735e126a21  web/skills/hawthorne/SKILL.md
 75b6df5cfc46ea4418a808951cf2da140ac86d169208ce57d0a302e224c30240  web/skills/moab/SKILL.md
 4151dc13d97d7c96835bd891c0cf3dcb6f90b2c9c184c9d272f21a9284e89631  web/skills/onboard/SKILL.md
-26bc68556c77424e6b684ec492f13d10e6acbbc753ee9499ee4e1898cc000e06  web/skills/ship/SKILL.md
+466854eccc2b3d97c4425f1506fd2839e89976ba281da3b0122f62bfb4a979cf  web/skills/ship/SKILL.md
 3866f99bccf527649e29f8fd892832494320f74a4c730c64b49a98b9aca26e03  web/skills/spec/SKILL.md
 0d3df330b0c387433e0615d898eeba7b35f69e21911ab06b89d6c5ec38d4742a  web/skills/status/SKILL.md
 29bed5d4e17395a6bd2cafdc73bd650a82549fcd6998fc983d26b60afed5bafc  web/skills/verify/SKILL.md
@@ -47,7 +48,7 @@ d066061c53fd11859fa7f64f295202b66c06eafb611dff4a069310ee5868f070  workspace/skil
 3a73a3dac4be6090bc1b3c246373c5107a180499ecfd81bcb6bb096ad7623850  workspace/skills/hawthorne/SKILL.md
 87fccd8ea3ea052f10f0533439b240ad8e91fec33a0f7912eaaa176150efcc75  workspace/skills/moab/SKILL.md
 db06515f5ea92100ab42b3a7aec7cf526349cf0047f5f8edb3d41a3a0944f2ef  workspace/skills/onboard/SKILL.md
-5c47893017f487b9a384b68af42185de4694ac98c13db5bdc09cc04c4d98e0a2  workspace/skills/ship/SKILL.md
+c518255d4ff4eea049e1e53837afc3a351bffbae75ede0a8b26246ce51c8ed83  workspace/skills/ship/SKILL.md
 723c1b681dd6e5842407168b326213ce93ad6d84a4aa2c39388f2bea4bc91eb3  workspace/skills/spec/SKILL.md
 de9bf0d1e725d36455c7e4e0eca3795262a1f40ce2705ddcff7aab4163121bef  workspace/skills/status/SKILL.md
 bc0b6bc8a5690e6c5f3f3c2cbc6a5c3655f19f74482b3a83a3762570a8283555  workspace/skills/verify/SKILL.md
