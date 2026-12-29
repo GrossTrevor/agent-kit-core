@@ -69,6 +69,10 @@ No mock changed.
   stopped run isn't noted.
 - A kit on 0.9.1 has no `route`. The texts then fall back to `kit-status <slug>`, and `/moab` to
   `moab status <campaign>`.
-- `route` refuses an unreadable `decisions.md`, review or spec file. The other `kit-status` screens still read an
-  unreadable `decisions.md` as no open decisions, and an unreadable review or spec file as absent.
+- `route` refuses an unreadable `decisions.md`, review, evidence or spec file, also a damaged one that the step wouldn't
+  need (B-372). The other `kit-status` screens still read an unreadable `decisions.md` as no open decisions, and an
+  unreadable review or spec file as absent (B-369).
+- With a `SPECS_DIR` that starts with a slash, `route` looks at the file system's root. In a workspace it can then miss
+  an unreadable `decisions.md`; in a single repo it refuses every tracked spec that isn't closed (B-368).
+- When `.agent/hawthorne/current` is missing while a run is live, `route` and `kit-status <slug>` offer to resume it (B-371).
 - Nothing here was measured by a sweep.

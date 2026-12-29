@@ -3150,3 +3150,60 @@ INBOX-2 section 8 proposed `user-invocable: false` for the stage skills, so that
 - **Revisit when:** none
 
 `hw_plan_verifies` (`lib/hawthorne/run.sh`) reads any line under a task's heading that starts with `verify:`, at any indent, and the last one wins. In core-0-10-0-modes, a nested bullet about the verify skill ("verify: the table has a row for `ratchet`") replaced T3's real command, so the run file said T3's verify command was `ratchet`, and the overlay got an allow rule for it. Nothing warned: it was seen by reading the dry run, and the plan was reworded. Fix: take only a top-level bullet, or keep the first one, and have `hawthorne questions` name a task with two.
+
+### B-368: kit-status route looks for a SPECS_DIR with a leading slash at the root
+- **Kind:** follow-up · **Size:** S · **Target:** none
+- **Status:** open · **Filed:** 2026-12-29 by lead
+- **Source:** core-0-10-0 S5 night, review r3
+- **Revisit when:** none
+
+`_rt_searchable` and `_rt_readable` (`lib/status/route.sh`) take a path that starts with a slash as absolute, for a linked review. `SPECS_DIR=/specs` goes through them too, while every other reader looks under the main checkout. In a workspace, an unreadable `decisions.md` or specs directory then gives `plan` or `prep` with exit 0; `kit-status <slug> --line` gives the same step. In a single git repo, `SPECS_DIR=/docs/specs` makes `route` exit 2 for every tracked spec that isn't closed. It came with fix round 2 of core-0-10-0-modes and was left unfixed, because it needs that spelling. Fix: treat only a linked path as absolute, or refuse such a `SPECS_DIR` for every command. Repro: `candidates.sh` in the review's `repro-s5-r3/`.
+
+### B-369: The other kit-status screens read an unreadable log, review or spec file as absent
+- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-29 by lead
+- **Source:** core-0-10-0 S5 night, reviews r1 and r2
+- **Revisit when:** none
+
+`kit-status route` exits 2 when `decisions.md`, a review, the evidence or a spec file is there and can't be read. The other `kit-status` screens read an unreadable `decisions.md` as no open decisions (`dec_cat`, `lib/status/decisions.sh`) and an unreadable review or spec file as absent (`view_json`, `lib/status/store.sh`), so they can name an agent's step for a spec that waits on the user. Reproduced for `decisions.md`, the review and `design.md`. R21 of core-0-10-0-modes kept those outputs as they were. An absolute `links.review` or `links.evidence` also reads as absent there, because the view tests it under the main checkout (read in the code, not tried).
+
+### B-370: is_phase takes two neighbouring phase words as a phase
+- **Kind:** follow-up · **Size:** S · **Target:** none
+- **Status:** open · **Filed:** 2026-12-29 by lead
+- **Source:** core-0-10-0 S5 night, review r1
+- **Revisit when:** none
+
+`is_phase` (`lib/status/write.sh`) looks for the phase as a substring of the list, so two neighbouring words such as `drafting approved` pass. `kit-status route` refuses them by itself since core-0-10-0-modes. `set` and `mark` use `is_phase` too; that they accept such a phase was read in the code, not tried. Compare whole words.
+
+### B-371: A missing current file makes a live run read as stopped
+- **Kind:** limit · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-29 by lead
+- **Source:** core-0-10-0 S5 night, review r1
+- **Revisit when:** none
+
+`ow_run_state` (`lib/owner.sh`) reads `.agent/hawthorne/current` only when it exists. When it is missing or a dangling link while the run's supervisor is alive, a run that began reads as stopped, so `kit-status <slug>` and `kit-status route` both offer to resume a run that is still going. Reproduced in review r1 of core-0-10-0-modes (`codex-candidates.sh`).
+
+### B-372: kit-status route also refuses damaged files the view would not read
+- **Kind:** limit · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-29 by lead
+- **Source:** core-0-10-0 S5 night, review r3
+- **Revisit when:** none
+
+`kit-status route` also refuses (exit 2) for damaged files that the view wouldn't read: a dangling `bugfix.md` beside a readable `requirements.md`, an unreadable second candidate in `REVIEW_PATHS` or `EVIDENCE_PATHS`, a `links.review` that names a directory. With `SPECS_DIR` spelled `docs//specs` or `docs/./specs` and the spec's branch ahead, it refuses as well, because git can't open the branch's copy by that path; the other screens then read the copy on disk, which may be stale. All of it fails closed.
+
+### B-373: Small leftovers of kit-status route: the close cases and unused fields
+- **Kind:** idea · **Size:** S · **Target:** none
+- **Status:** open · **Filed:** 2026-12-29 by lead
+- **Source:** core-0-10-0 S5 night, reviews
+- **Revisit when:** none
+
+Two small things from the reviews of core-0-10-0-modes. The property test in `tests/test-status-route-moab-0-10-0.sh` makes few `close` cases (one in 48 campaigns in one run, none in others); its examples cover `close`, and the generator could be weighted in a new test file. And `_rt_stage_run` (`lib/status/route.sh`) works out `total`, `done` and `spent_usd`, which no step depends on.
+
+### B-374: The run guard refuses text in a heredoc or a grep pattern as a git option
+- **Kind:** kit-issue · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-29 by lead
+- **Versions:** core 0.9.1, web-agent-kit 2026.11.25
+- **Source:** core-0-10-0 S5 night
+- **Revisit when:** none
+
+A Hawthorne run's guard reads the text of a whole Bash command as commands. On 2026-12-28 it refused heredocs that held shell source with `git -C "$MAIN" ...`, and a `grep` whose pattern held `git -C`, as a git option it can't resolve. Nothing was lost, since the agents then used the Edit and Read tools as their brief says, but the message tells them to park the task, which isn't meant for a search or an edit. Possible fix: say in the message that text belongs in the file tools.
