@@ -215,7 +215,7 @@ MIGRATION.md row.
   - moab: the same for its six words. The estimate stands in `plan`.
   - hawthorne and moab: the kinds in `moab journal … add` are those that `moab journal`'s own usage line lists.
   - planner: `kit-status estimate <slug>` comes after `phase planned`, and the command runs on a planned spec in a scratch repo.
-  - verify: the table has a row for `ratchet`, a mode the driver's `--help` lists, and says that `--accept` is the user's.
+  - the verify skill: its table has a row for `ratchet`, a mode the driver's `--help` lists, and says that `--accept` is the user's.
   - each file reads one source only, so a revert of that text needs only that file deleted.
 - red proof: these pass at once, because the user's commits came first. So prove each red against main's version of the source in a scratch copy of the core, and say so in the final message.
 - traps: match few words, not whole sentences. S9 changes some of these texts again, and every phrase pinned here is one more locked edit then.
