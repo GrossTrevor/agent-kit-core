@@ -32,7 +32,7 @@ and how to release it are in README.md; the adapter contract is ADAPTER.md.
   one mock kit. An unknown `{{KEY}}` in a template is an error, so a renamed key can't ship silently. A new `AGENT_*`
   or `SKILL_*` key also needs a row under MIGRATION.md's "Renamed commands" (marked when it isn't a rename):
   `tests/test-migration.sh` treats every such key as a renamed command.
-- Each `bin/` script's header comment doubles as its `--help` (`sed -n`: `hawthorne` `2,30`, `kit-status` `2,45`,
+- Each `bin/` script's header comment doubles as its `--help` (`sed -n`: `hawthorne` `2,30`, `kit-status` `2,46`,
   `kit-info` `3,41`, `kit-metrics` `3,18`, `moab` `2,24`, `agent-verify` `3,20`). Adjust the range when the header changes length.
 - **`kit-info tidy` (`lib/tidy.sh`) is read-only:** it writes nothing in any repo, and its `--script` output is the user's
   to read and run, never an agent's.
@@ -87,6 +87,9 @@ starts from `view_json`, so screens, checks and reports can't disagree.
   briefs on a ship branch, switch back to main before filing a campaign brief.
 - **`--check` reads a review's line 1 as `^approve`.** A reviewer briefed by hand still writes the reviewer agent's
   verdict words (`approve`, `fix-needed`, `spec-question`; `agents/reviewer.md`), or `--check` reports a mismatch.
+- **`route` (`route.sh`) only reads** and takes its words from `view_json`, `lib/owner.sh` and the Moab view; state it
+  can't read is exit 2 or `refused`, never "no run". The front doors (the ship, hawthorne and moab skills) handle each step
+  by name, so a new step needs a line there, and that moves their render sums.
 - **Linked worktrees read but never write** (`require_writable`): the lead records what agents report.
 - **`--check` relies on subjects** (`feat(<task-id>)`, `test(<task-id>)`), because worktree branches get deleted after
   merging. Kits' agents must keep those subjects.

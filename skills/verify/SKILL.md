@@ -15,6 +15,7 @@ description: How to prove work is done in a kit-enabled repo with {{VERIFY_CMD}}
 | `{{VERIFY_CMD}} formal [model]` | modelled areas | TLC; the real config must pass and the mutant must FAIL |
 {{?RISK_REPORT_CMD}}| `{{RISK_REPORT_CMD}}` | before review | change report → `{{RISK_REPORT_FILE}}` |
 | `{{VERIFY_CMD}} audit [--accept]` | onboarding | whole-repo scan of existing code (redacted) |
+| `{{VERIFY_CMD}} ratchet [--accept]` | a repo with old lint or typecheck findings | counts lint and typecheck findings per package; `--accept` sets the baseline, and only the user runs it |
 | `{{VERIFY_CMD}} paths` | first, in any new repo | packages, dependency graph, tools, config |
 
 ## The e2e slot

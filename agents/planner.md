@@ -69,3 +69,5 @@ Rules:
 - End with a mermaid DAG.
 - Last, run `kit-status set <slug> phase planned`. It imports the table and refuses bad sizes, unknown
   deps, unknown milestones and cycles. Fix the plan and rerun until it passes; say so if it can't.
+  Once it passes, run `kit-status estimate <slug>`. Report the mode it recommends, its reason and the history it is
+  based on, or that there is too little history. The user picks the mode, never you.

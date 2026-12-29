@@ -6,15 +6,20 @@
 # lines it computes. Taken from the sources as 0.4.0 shipped them, before core-pipeline-places T5 changed any
 # template. A later spec that changes a source, or a mock value a render reads, updates this file in the same commit.
 # core-status-people T8 changed the decide and hawthorne skills (the floor), so those four sums are updated.
+# core-0-10-0-modes added the front door to the ship skill (IB-8), so those two sums are updated (the user's).
 # core-0-6-1 T6 changed the hawthorne skill (FB-2: a new ship branch is cut from <start>, never the base by name), so those two sums are updated.
 # core-0-6-1 T6 review r1 (finding 9) made the hawthorne skill's step 1 sentence whole, so those two sums are updated again.
+# core-0-10-0-modes added the front door, the estimate and the follow-up kind to the hawthorne skill (IB-8, B-230, B-269), so those two sums are updated (the user's).
 # core-0-6-1 T16 added the one-git-command-per-call line to the implementer and test-writer agents, so those four sums are updated.
 # core-0-7-0-status T6 added the tasks.md column paragraph to the planner agent, so those two sums are updated.
 # core-0-10-0-briefs added the pinned locked edits table to the planner agent (B-202), so those two sums are updated (the user's, D-2 A).
+# core-0-10-0-modes added the front door, the estimate and the follow-up kind to the moab skill (IB-8, B-230, B-269), so those two sums are updated (the user's).
 # core-0-7-0-status T23 described 0.7.0's kit-status changes in the status, hawthorne and decide skills, so those six sums are updated.
 # core-0-8-0-review T1 put the second opinion's keys into the reviewer, decide and formal-model sources (C-27, IA-11.1), so those six sums are updated.
+# core-0-10-0-modes added the estimate to the planner agent's last step (B-230), so those two sums are updated (the user's).
 # core-0-8-0-lean T1 added the lean-code, advisory-bloat and backlog lines to the implementer, reviewer, hawthorne, moab and ship sources and TASK_SIZE_NOTE to the planner (IA-8, C-43, B-54), so those eleven sums are updated (the workspace planner renders as before).
 # core-0-8-1 T3 and T6 added --why-file to the moab skill (B-123) and the second opinion's 10-minute bound to the reviewer, decide and formal-model sources (B-95), so those eight sums are updated.
+# core-0-10-0-modes added `ratchet` to the verify skill's modes (B-91), so those two sums are updated (the user's).
 # core-0-8-2 T3 added the second review and the not-ready finish to the hawthorne skill (B-134) and squash merges to the moab skill (B-133), so those four sums are updated.
 # core-0-9-0-approve (C-39, R24) added the checkpoint action to the hawthorne skill, so those two sums are updated.
 # core-0-10-0-briefs added the checked agent briefs to the hawthorne skill (IB-13), so those two sums are updated (the user's, D-2 A).
@@ -24,30 +29,30 @@
 # core-0-10-0-context: shorter descriptions in the decide, hawthorne, moab, onboard and status skills, so those ten sums are updated (the user's, D-2 A).
 # core-0-10-0-briefs added the checked agent briefs to the ship skill (IB-13), so those two sums are updated (the user's, D-2 A).
 d250753bbe1390a6a5fcf5ed3b004d8b22cbd4d4391d52c028591e14a8d5dd40  web/agents/implementer.md
-352a52a5e01d691f7571df51b6011f20334b54b4bbb1d41b144770de084927bd  web/agents/planner.md
+8d79fa89feb154d53c12336d77527df02df9bd5e7c3de4a4841902e04b6b7912  web/agents/planner.md
 4465f8c369faa9d3cf3a164fd35321bfa1ce48db61399f9d649b7ab5198b389f  web/agents/reviewer.md
 5e46e3556ab3cfa433275703263cae38cc737b5a57ab57aec555df9854038301  web/agents/test-writer.md
 fcdce663282a9c18b00bbd683371700b2ecd6ac0a068533cfe028ecc1dc0e072  web/agents/verifier.md
 6accfd4e5c9ad12afc6108026cdd14bc45d11de4fe309b24a653babc3e4f6f57  web/skills/decide/SKILL.md
 3005d99fb80b188c7486b3fd888b2b2f0fc45d28c3fce25f5e58270e17f48c66  web/skills/formal-model/SKILL.md
-50bd69bc713373712eb92c727da86b2f4d029298ee665c549b81dc735e126a21  web/skills/hawthorne/SKILL.md
-75b6df5cfc46ea4418a808951cf2da140ac86d169208ce57d0a302e224c30240  web/skills/moab/SKILL.md
+d94512be13861326b093f17a6dbe322bb887c6fb38624baa613ff1c8dfda9ec8  web/skills/hawthorne/SKILL.md
+3bc135238cb38e837f0cdfa92bc172c1560a225cd444c82e971b8ee11eb7193f  web/skills/moab/SKILL.md
 4151dc13d97d7c96835bd891c0cf3dcb6f90b2c9c184c9d272f21a9284e89631  web/skills/onboard/SKILL.md
-26bc68556c77424e6b684ec492f13d10e6acbbc753ee9499ee4e1898cc000e06  web/skills/ship/SKILL.md
+466854eccc2b3d97c4425f1506fd2839e89976ba281da3b0122f62bfb4a979cf  web/skills/ship/SKILL.md
 3866f99bccf527649e29f8fd892832494320f74a4c730c64b49a98b9aca26e03  web/skills/spec/SKILL.md
 0d3df330b0c387433e0615d898eeba7b35f69e21911ab06b89d6c5ec38d4742a  web/skills/status/SKILL.md
-29bed5d4e17395a6bd2cafdc73bd650a82549fcd6998fc983d26b60afed5bafc  web/skills/verify/SKILL.md
+dde9b090e08da23c4556694e864566000c7a6fdf2c863359632602cc12fcc306  web/skills/verify/SKILL.md
 d951b6a70fc7c218ae93d98917d0e6e82f1dbf1f984071ea41ea61883fd6eab8  workspace/agents/implementer.md
-076516af4de0198003e523e2c7152be7bdf688601d29104423ca8a01911bf3e1  workspace/agents/planner.md
+fde0c4ee0a2eccf0511c2923dfb9bc0c1b515061604a3a32883fb7024fa2e00b  workspace/agents/planner.md
 777664d167af1719e6b23c7458f790964a6dc4b2730628cc8b4ccc1c26634272  workspace/agents/reviewer.md
 bd728640dfdca9f37f1d26938647ca0abe34d220694a40218350b8188a91ab26  workspace/agents/test-writer.md
 e3e0b1a1704d3539f8e899526ae86fbf8fb94719011573bfbcc6854ae6df602f  workspace/agents/verifier.md
 40225e03b0b50f54382fc4f6b4c84ebb4102948c9f9a52c0e0c01953e325988c  workspace/skills/decide/SKILL.md
 d066061c53fd11859fa7f64f295202b66c06eafb611dff4a069310ee5868f070  workspace/skills/formal-model/SKILL.md
-3a73a3dac4be6090bc1b3c246373c5107a180499ecfd81bcb6bb096ad7623850  workspace/skills/hawthorne/SKILL.md
-87fccd8ea3ea052f10f0533439b240ad8e91fec33a0f7912eaaa176150efcc75  workspace/skills/moab/SKILL.md
+661ddd1248b077dd7e5f2fdeb66a0590e8f23dfeba2f8aa1edeb4a86c6bc2f9a  workspace/skills/hawthorne/SKILL.md
+c8bb2d8254dcd096d732eaf72892ca5f77ee66e80e78d7f65de92a34c57d9d70  workspace/skills/moab/SKILL.md
 db06515f5ea92100ab42b3a7aec7cf526349cf0047f5f8edb3d41a3a0944f2ef  workspace/skills/onboard/SKILL.md
-5c47893017f487b9a384b68af42185de4694ac98c13db5bdc09cc04c4d98e0a2  workspace/skills/ship/SKILL.md
+c518255d4ff4eea049e1e53837afc3a351bffbae75ede0a8b26246ce51c8ed83  workspace/skills/ship/SKILL.md
 723c1b681dd6e5842407168b326213ce93ad6d84a4aa2c39388f2bea4bc91eb3  workspace/skills/spec/SKILL.md
 de9bf0d1e725d36455c7e4e0eca3795262a1f40ce2705ddcff7aab4163121bef  workspace/skills/status/SKILL.md
-bc0b6bc8a5690e6c5f3f3c2cbc6a5c3655f19f74482b3a83a3762570a8283555  workspace/skills/verify/SKILL.md
+58d4915e263cb59dd0a550b9c8b097d3935ecf00447f73759424e41a1bac6a53  workspace/skills/verify/SKILL.md

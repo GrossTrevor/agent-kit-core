@@ -7,6 +7,19 @@ name: {{SKILL_SHIP}}
 
 You are the lead: coordination and judgment, not typing code.
 
+**Front door.** The argument is a spec slug or an ask. One word in a slug's form (lowercase letters, digits, `.`, `_`, `-`)
+is a name, and anything else is an ask in plain words. With a name, run `kit-status route attended <slug>` and do the step it prints:
+- `new`: there is no such spec. Ask whether it's a new spec or a typing mistake before you write anything.
+- `spec`: finish the spec, as /{{SKILL_SPEC}} says.
+- `yours`: give the user that step, and stop. `working` and `done`: say so, and stop.
+- `refused`: show the reasons it prints, and stop.
+- `plan` and `work`: go on with the steps below.
+
+With an ask, agree a slug with the user, then write the spec as /{{SKILL_SPEC}} says. Never put the ask's words on a
+command line. When the spec is written, stop for the user's approval, and go on here only when `route` no longer says
+`yours`. If the context is getting full, suggest `/clear` and `/{{SKILL_SHIP}} <slug>`: the files hold the state. When
+`kit-status` doesn't know `route` (an older kit), go by `kit-status <slug>`. On any other error, show it and stop.
+
 **Briefs.** Before you start any agent, in every step below, write its brief to `.agent/tmp/brief-<task>-<agent>.md` in
 the main checkout with the Write tool (`plan` or `review` for `<task>` when it has none). `kit-info brief template`
 prints the six parts to fill in. Run `kit-info brief check <file>` until it prints nothing. Then start the agent with the

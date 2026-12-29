@@ -2,7 +2,7 @@
 name: hawthorne
 description: The overnight long-run mode. /hawthorne prep, run (the unattended lead) and report (the morning report). Use for /hawthorne, or when the user wants to leave a batch of specs running overnight.
 ---
-# /hawthorne prep <slug...> | run <run id> | resume <run id> | report
+# /hawthorne <ask | slug...> | prep <slug...> | run <run id> | resume <run id> | report
 
 Named after the trail. There are three phases, and which one you're in decides everything about how you behave:
 at `prep`, the user is there and you ask the user things. At `run` and `resume`, the user is asleep and you never ask the user anything.
@@ -15,6 +15,24 @@ be allowed) are enforced there and in hooks, so read what it prints and do what 
 it has none). `kit-info brief template` prints the six parts to fill in. Run `kit-info brief check <file>` until it prints
 nothing. Then start the agent with the file's absolute path and nothing it has to guess: "Read <path> first; it is your
 whole brief."
+
+---
+## /hawthorne <ask | slug...>
+The front door, with the user there. A first word that is `prep`, `run`, `resume` or `report` is that phase below, never an ask.
+Names are words in a slug's form, such as `orders-export`. A phrase is an ask, even all in lowercase: in doubt, ask the user.
+
+With names, run `kit-status route hawthorne <slug...>` and do the step it prints for each:
+- `new`: there is no such spec. Ask whether it's a new spec or a typing mistake before you write anything.
+- `spec`: finish the spec, as /{{SKILL_SPEC}} says.
+- `yours`: give the user that step. `working` and `done`: say so. `refused`: show the reasons it prints.
+- `start` and `resume`: give the user that command as a step marked `(in your own terminal)`.
+- `prep`: that spec is ready for `prep` below.
+
+Go on to `prep` when every spec says `prep`, with all of them in one run. Otherwise stop, or ask whether to leave the others out.
+
+With an ask, agree a slug with the user, then write the spec as /{{SKILL_SPEC}} says. Never put the ask's words on a command
+line. When a spec is written, stop for the user's approval, and go on only when `route` no longer says `yours`. When
+`kit-status` doesn't know `route` (an older kit), go by `kit-status <slug>`. On any other error, show it and stop.
 
 ---
 ## /hawthorne prep <slug...>
@@ -45,6 +63,8 @@ Interactive, about ten minutes, on the base branch. Goal: nothing is left to ask
    ## Stop conditions
    Time budget, every task parked, {{VERIFY_CMD}} broken, the same failure on two tasks, context or usage limits
    ```
+   Show the user `kit-status estimate <slug>` for each spec: its ranges, the mode it recommends, and the history it is
+   based on, or that there is too little. It only suggests: `--budget` and `--max-usd` take the numbers the user confirms.
    Ask for the time budget and retry limit (default 3). The script refuses anything not `[reversible: yes]` or
    `--risk high` whatever these rules say, so tell the user that floor exists. Then:
    `hawthorne init <slug...> --budget <8h> --retries <3> --delegation-file .agent/tmp/hawthorne-delegation.md`
@@ -102,7 +122,7 @@ and `hawthorne next` hands back any task that was in hand.
 - **State lives in files.** Run `hawthorne next` after every step, and trust it over your memory, especially after compaction.
 - **A campaign stage** (the run file names a campaign): this run is one night of a `/moab` campaign. Before the first task,
   read `moab journal <campaign>`: the decisions, lessons, dead ends and quirks of earlier nights outrank your guesses. When you
-  learn something a later night must know, record it then: `moab journal <campaign> add lesson|dead-end|quirk|decision --text
+  learn something a later night must know, record it then: `moab journal <campaign> add lesson|dead-end|quirk|decision|follow-up --text
   '<one sentence>'`. When `hawthorne next` says stop, check each of the stage's exit criteria (`moab status <campaign>` lists
   them) and record each: `moab exit <campaign> <stage> <n> pass|fail --note '<the evidence>'`. One you can't check is `fail`,
   with why. Moab's other commands are the user's.
