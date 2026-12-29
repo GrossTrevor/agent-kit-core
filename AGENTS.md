@@ -87,6 +87,9 @@ starts from `view_json`, so screens, checks and reports can't disagree.
   briefs on a ship branch, switch back to main before filing a campaign brief.
 - **`--check` reads a review's line 1 as `^approve`.** A reviewer briefed by hand still writes the reviewer agent's
   verdict words (`approve`, `fix-needed`, `spec-question`; `agents/reviewer.md`), or `--check` reports a mismatch.
+- **`route` (`route.sh`) only reads** and takes its words from `view_json`, `lib/owner.sh` and the Moab view; state it
+  can't read is exit 2 or `refused`, never "no run". The front doors (the ship, hawthorne and moab skills) handle each step
+  by name, so a new step needs a line there, and that moves their render sums.
 - **Linked worktrees read but never write** (`require_writable`): the lead records what agents report.
 - **`--check` relies on subjects** (`feat(<task-id>)`, `test(<task-id>)`), because worktree branches get deleted after
   merging. Kits' agents must keep those subjects.

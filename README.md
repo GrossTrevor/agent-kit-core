@@ -14,7 +14,7 @@ What it holds:
   tonight. Preflight before every stage pulls the base and checks the budget, the Claude login and the kit's
   credentials, and a FAIL means the stage doesn't start. The `moab` launcher only wraps `hawthorne start`.
 - **kit-status** (`bin/kit-status`, `skills/status/`): where each spec stands, computed from files and git, with a
-  forecast labelled as an estimate; `kit-status estimate <slug>`, which turns the repo's own history into time, cost and seven-day-limit ranges per run mode with a recommendation; the decision log, `decisions.md`, that `/decide` (`skills/decide/`) walks, with `kit-status decision template` printing the brief format; and the backlog of work found but not done, `kit-status backlog`.
+  forecast labelled as an estimate; `kit-status estimate <slug>`, which turns the repo's own history into time, cost and seven-day-limit ranges per run mode with a recommendation; the decision log, `decisions.md`, that `/decide` (`skills/decide/`) walks, with `kit-status decision template` printing the brief format; and the backlog of work found but not done, `kit-status backlog`. `kit-status route attended|hawthorne|moab <name>...` prints each name's next step in that mode ([Front doors](#front-doors)).
 - **kit-metrics** (`bin/kit-metrics`, `lib/metrics/`): `log` and `show` keep one row per shipped spec; `report` reads run files,
   streams, that file and transcripts and prints runs, tasks by size, tokens by model, attended sessions and reviews as
   markdown or `--json`; `context` reads transcripts and prints start, peak and tool-result tokens (an estimate) of main
@@ -52,6 +52,30 @@ tools/      make-release.sh  release-check.sh  sync-core.sh  core-check.sh
             kit-install.sh  puts a kit on this machine   kit-enable.sh  turns it on in a repo or workspace
             agent-eval.sh  eval/  sizes the kit's text, and runs and compares agent eval sweeps on synthetic tasks
 ```
+
+## Front doors
+
+Each mode has one command that takes an ask in plain words or a name: `/overstreet` (attended), `/hawthorne` (one night)
+and `/moab` (several nights). With a name, the lead runs `kit-status route` and does the step it prints. With an ask, it
+agrees a name with the user first, and the ask's words never go on a command line. The older forms, such as
+`/hawthorne prep` and `/moab checkin`, keep their meaning.
+
+`kit-status route <mode> <name>... [--json]` takes one spec slug for `attended`, one or more for `hawthorne`, and one
+campaign name for `moab`. It only reads. It exits 0 when each name got a step, a refusal included, and 2 for wrong usage
+or state it can't read.
+
+| step | what it means |
+|---|---|
+| `new` | there is no such spec or campaign |
+| `spec`, `plan` | the spec isn't finished; the spec needs planning, or `campaign.md` has no state yet |
+| `yours` | it waits on the user |
+| `work`, `prep`, `checkin`, `close` | the next thing the lead does in that mode |
+| `start`, `resume` | a command for the user's own terminal |
+| `working`, `done` | a run is live, or nothing is left |
+| `refused` | another mode has the spec and the take-over check below fails, or can't tell |
+
+Where a mode is picked (the planner's last step, `/hawthorne prep` and `/moab plan`), the lead also shows
+`kit-status estimate`. It only suggests: the user confirms the numbers.
 
 ## Hand-offs between modes
 
