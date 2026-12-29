@@ -1,0 +1,32 @@
+diff --git a/skills/verify/SKILL.md b/skills/verify/SKILL.md
+index 7d0e46c..82c99bd 100644
+--- a/skills/verify/SKILL.md
++++ b/skills/verify/SKILL.md
+@@ -16,4 +16,5 @@ description: How to prove work is done in a kit-enabled repo with {{VERIFY_CMD}}
+ {{?RISK_REPORT_CMD}}| `{{RISK_REPORT_CMD}}` | before review | change report → `{{RISK_REPORT_FILE}}` |
+ | `{{VERIFY_CMD}} audit [--accept]` | onboarding | whole-repo scan of existing code (redacted) |
++| `{{VERIFY_CMD}} ratchet [--accept]` | a repo with old lint or typecheck findings | counts lint and typecheck findings per package; `--accept` sets the baseline, and only the user runs it |
+ | `{{VERIFY_CMD}} paths` | first, in any new repo | packages, dependency graph, tools, config |
+ 
+diff --git a/tests/fixtures/render-0.4.0.sha256 b/tests/fixtures/render-0.4.0.sha256
+index 4c7d95a..c4fad30 100644
+--- a/tests/fixtures/render-0.4.0.sha256
++++ b/tests/fixtures/render-0.4.0.sha256
+@@ -20,4 +20,5 @@
+ # core-0-8-0-lean T1 added the lean-code, advisory-bloat and backlog lines to the implementer, reviewer, hawthorne, moab and ship sources and TASK_SIZE_NOTE to the planner (IA-8, C-43, B-54), so those eleven sums are updated (the workspace planner renders as before).
+ # core-0-8-1 T3 and T6 added --why-file to the moab skill (B-123) and the second opinion's 10-minute bound to the reviewer, decide and formal-model sources (B-95), so those eight sums are updated.
++# core-0-10-0-modes added `ratchet` to the verify skill's modes (B-91), so those two sums are updated (the user's).
+ # core-0-8-2 T3 added the second review and the not-ready finish to the hawthorne skill (B-134) and squash merges to the moab skill (B-133), so those four sums are updated.
+ # core-0-9-0-approve (C-39, R24) added the checkpoint action to the hawthorne skill, so those two sums are updated.
+@@ -41,5 +42,5 @@ d94512be13861326b093f17a6dbe322bb887c6fb38624baa613ff1c8dfda9ec8  web/skills/haw
+ 3866f99bccf527649e29f8fd892832494320f74a4c730c64b49a98b9aca26e03  web/skills/spec/SKILL.md
+ 0d3df330b0c387433e0615d898eeba7b35f69e21911ab06b89d6c5ec38d4742a  web/skills/status/SKILL.md
+-29bed5d4e17395a6bd2cafdc73bd650a82549fcd6998fc983d26b60afed5bafc  web/skills/verify/SKILL.md
++dde9b090e08da23c4556694e864566000c7a6fdf2c863359632602cc12fcc306  web/skills/verify/SKILL.md
+ d951b6a70fc7c218ae93d98917d0e6e82f1dbf1f984071ea41ea61883fd6eab8  workspace/agents/implementer.md
+ fde0c4ee0a2eccf0511c2923dfb9bc0c1b515061604a3a32883fb7024fa2e00b  workspace/agents/planner.md
+@@ -55,3 +56,3 @@ c518255d4ff4eea049e1e53837afc3a351bffbae75ede0a8b26246ce51c8ed83  workspace/skil
+ 723c1b681dd6e5842407168b326213ce93ad6d84a4aa2c39388f2bea4bc91eb3  workspace/skills/spec/SKILL.md
+ de9bf0d1e725d36455c7e4e0eca3795262a1f40ce2705ddcff7aab4163121bef  workspace/skills/status/SKILL.md
+-bc0b6bc8a5690e6c5f3f3c2cbc6a5c3655f19f74482b3a83a3762570a8283555  workspace/skills/verify/SKILL.md
++58d4915e263cb59dd0a550b9c8b097d3935ecf00447f73759424e41a1bac6a53  workspace/skills/verify/SKILL.md
