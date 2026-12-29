@@ -26,10 +26,63 @@ _rt_emit() {  # <name> <mode> <step> <action> [<reason lines> [<note lines>]]
     || die "couldn't format the step for '$1'"
 }
 
+# Walked from the top: below a directory that can't be searched, `-e` and `-d` answer "not there".
+_rt_searchable() {  # <path under MAIN>: exit 2 when a directory on the way can't be searched
+  local d=$MAIN part
+  local -a parts
+  IFS=/ read -ra parts <<<"$1" || die "couldn't walk $1"
+  for part in "${parts[@]}"; do
+    d+=/$part
+    [[ ! -d "$d" || -x "$d" ]] || die "can't read $d"
+  done
+}
+
+_rt_on_ref() {  # <ref> <path>: 0 <ref> has it, 1 it doesn't; exit 2 when git can't say or can't read it
+  local out
+  out=$(git -C "$MAIN" ls-tree --name-only "$1" -- "$2" 2>/dev/null) || die "git failed in $MAIN"
+  [[ -n "$out" ]] || return 1
+  git -C "$MAIN" cat-file blob "$1:$2" >/dev/null 2>&1 || die "can't read $2 at ${1#refs/heads/}"
+}
+
+# dec_cat reads a log it can't open as empty, which would drop an open decision from the step. Looks where spec_cat looks.
+_rt_decisions() {  # <slug>: exit 2 when the live decisions.md is there and can't be read
+  local rel="$SPECS_DIR/$1/decisions.md" old b="" base rc
+  if main_is_repo; then
+    # Not owner_branch's status 2: that is also a record it can't read, which stays the take-over check's `refused`.
+    b=$(jq -r '.owner | objects | .branch | strings' "$(status_file "$1")" 2>/dev/null) || die "can't read the status of '$1'"
+    if [[ -n "$b" ]]; then
+      ow_has_ref "$MAIN" "$b"; rc=$?
+      (( rc <= 1 )) || die "git failed in $MAIN"
+    fi
+    old=$(dec_older "$1" 2>/dev/null); rc=$?
+    (( rc <= 1 )) || die "git failed in $MAIN"
+    if (( rc == 0 )); then
+      _rt_on_ref "refs/heads/$old" "$rel" || die "can't read $rel at $old"
+      return 0
+    fi
+    b=$(spec_branch "$1")
+    ship_elsewhere "$1"; rc=$?
+    (( rc <= 1 )) || die "git failed in $MAIN"
+    if (( rc == 0 )) && _rt_on_ref "refs/heads/$b" "$rel"; then return 0; fi
+  fi
+  if [[ -e "$MAIN/$rel" || -L "$MAIN/$rel" ]]; then
+    { [[ -f "$MAIN/$rel" ]] && cat "$MAIN/$rel" >/dev/null 2>&1; } || die "can't read $MAIN/$rel"
+    return 0
+  fi
+  main_is_repo || return 0
+  ow_has_ref "$MAIN" "$b"; rc=$?
+  (( rc <= 1 )) || die "git failed in $MAIN"
+  if (( rc == 0 )) && _rt_on_ref "refs/heads/$b" "$rel"; then return 0; fi
+  base=$(base_ref "$MAIN")
+  [[ -z "$base" ]] || _rt_on_ref "$base" "$rel" || return 0
+}
+
 _rt_spec() {  # <attended|hawthorne> <slug> → one JSON object
   local mode=$1 slug=$2 f dir="$MAIN/$SPECS_DIR/$2" tracked=true phase="" rec="" rmode="" rrun="" rcamp="" rstage="" rstate=""
   local other=false blind="" out cur="" info cmode ccamp cstage state v owner="" action="" step="" notes="" reasons="" rc id
   f=$(status_file "$slug")
+  _rt_searchable .agent/status
+  _rt_searchable "$SPECS_DIR/$slug"
 
   if [[ ! -e "$f" && ! -L "$f" ]]; then
     tracked=false
@@ -41,6 +94,13 @@ _rt_spec() {  # <attended|hawthorne> <slug> → one JSON object
         (( rc <= 1 )) || die "git failed in $MAIN"
         if (( rc == 0 )); then
           out=$(git -C "$MAIN" ls-tree --name-only "refs/heads/$PREFIX$slug" -- "$SPECS_DIR/$slug" 2>/dev/null) || die "git failed in $MAIN"
+          v=$(git -C "$MAIN" ls-tree --name-only "refs/heads/$PREFIX$slug" -- "$SPECS_DIR/$slug/campaign.md" \
+            "$SPECS_DIR/$slug/requirements.md" "$SPECS_DIR/$slug/bugfix.md" 2>/dev/null) || die "git failed in $MAIN"
+          if [[ "$v" == "$SPECS_DIR/$slug/campaign.md" ]]; then
+            _rt_emit "$slug" "$mode" new "write the spec: /$(ka_get SKILL_SPEC) $slug" "" \
+              "$slug is a campaign (it has a campaign.md), not a spec"
+            return
+          fi
         fi
       fi
       [[ -n "$out" ]] || { _rt_emit "$slug" "$mode" new "write the spec: /$(ka_get SKILL_SPEC) $slug"; return; }
@@ -50,8 +110,9 @@ _rt_spec() {  # <attended|hawthorne> <slug> → one JSON object
       return
     fi
   else
+    # Whitespace becomes "_" because is_phase matches a substring of the list, so two neighbouring words would pass.
     phase=$(jq -rs 'if length == 1 and (.[0] | type) == "object" and .[0].schema == 1 and (.[0].phase | type) == "string"
-      and (.[0].tasks | type) == "array" then .[0].phase else error("status") end' "$f" 2>/dev/null) \
+      and (.[0].tasks | type) == "array" then .[0].phase | gsub("\\s"; "_") else error("status") end' "$f" 2>/dev/null) \
       || die "can't read $f: it is damaged or from a newer kit"
     is_phase "$phase" || die "unknown phase '$phase' in $f"
     rec=$(jq -r '.owner | if . == null then ""
@@ -109,6 +170,7 @@ _rt_spec() {  # <attended|hawthorne> <slug> → one JSON object
   if [[ "$phase" == closed && -z "$blind" ]]; then
     step='done' action=nothing
   else
+    _rt_decisions "$slug"
     v=$(view_json "$slug" base) || exit 2
     owner=$(jq -r '.next.owner' <<<"$v") || die "couldn't read the view of '$slug'"
     action=$(jq -r '.next.action | gsub("[[:cntrl:]]"; " ")' <<<"$v") || die "couldn't read the view of '$slug'"
@@ -156,6 +218,7 @@ _rt_campaign() {  # <name> → one JSON object
   for d in "$MAIN/.agent" "$MAIN/.agent/moab" "$MAIN/.agent/moab/$name" "$MAIN/.agent/moab/archive" "$MAIN/.agent/moab/archive/$name"; do
     [[ ! -d "$d" || -x "$d" ]] || die "can't read $d"
   done
+  _rt_searchable "$SPECS_DIR/$name"
 
   if [[ ! -e "$st" && ! -L "$st" ]]; then
     if [[ -e "$MAIN/.agent/moab/archive/$name/campaign.json" ]]; then _rt_emit "$name" moab 'done' nothing; return; fi
