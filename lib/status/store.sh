@@ -243,7 +243,7 @@ bl_map_file() {  # prints a file holding {"B-<n>": {status}}; a file, because vi
   fi
   echo "$bl_f"
 }
-view_json() {  # view_json <slug> → the computed view
+view_json() {  # view_json <slug> [base] → the computed view; base leaves a run out of the next step
   local slug=$1 st="$CTX/st-$1.json" rv ev rverdict="" rconf=0 everdict="" sb last ship=false f
   store_load "$slug" > "$st"
   rv=$(review_path "$slug"); ev=$(evidence_path "$slug")
@@ -267,7 +267,7 @@ view_json() {  # view_json <slug> → the computed view
   # couldn't be a run's (ow_check's rule) or a jq that fails reads as no run, which leaves the step as it is.
   local run rstate=""
   run=$(jq -r '.owner | objects | select(.mode == "hawthorne" or .mode == "moab") | .run | strings' "$st" 2>/dev/null) || run=""
-  [[ ! "$run" =~ ^[A-Za-z0-9._-]+$ ]] || rstate=$(ow_run_state "$run")
+  [[ "${2:-}" == base || ! "$run" =~ ^[A-Za-z0-9._-]+$ ]] || rstate=$(ow_run_state "$run")
   jq -n -L "$SLIB" --slurpfile s "$st" --slurpfile d "$CTX/dec-$slug.json" --slurpfile b "$CTX/box-$slug.json" \
     --slurpfile h "$(history_file)" --argjson files "$files" --arg now "$(now_ts)" --arg today "$(today)" \
     --arg rv "$rv" --arg rverdict "$rverdict" --argjson rconf "${rconf:-0}" --arg ev "$ev" --arg everdict "$everdict" \
