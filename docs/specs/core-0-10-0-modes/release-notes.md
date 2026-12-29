@@ -56,8 +56,8 @@ From `git diff --name-only main HEAD -- tests/`:
 - New: `tests/test-status-route-0-10-0.sh`, `tests/test-status-route-prop-0-10-0.sh`,
   `tests/test-status-route-moab-0-10-0.sh`, `tests/test-modes-text-ship-0-10-0.sh`,
   `tests/test-modes-text-hawthorne-0-10-0.sh`, `tests/test-modes-text-moab-0-10-0.sh`,
-  `tests/test-modes-text-planner-0-10-0.sh`, `tests/test-modes-text-verify-0-10-0.sh` and
-  `tests/test-status-route-review-r1-0-10-0.sh`.
+  `tests/test-modes-text-planner-0-10-0.sh`, `tests/test-modes-text-verify-0-10-0.sh`,
+  `tests/test-status-route-review-r1-0-10-0.sh` and `tests/test-status-route-review-r2-0-10-0.sh`.
 - The user's locked edit: `tests/fixtures/render-0.4.0.sha256`, in the five commits above.
 
 No mock changed.
@@ -69,5 +69,6 @@ No mock changed.
   stopped run isn't noted.
 - A kit on 0.9.1 has no `route`. The texts then fall back to `kit-status <slug>`, and `/moab` to
   `moab status <campaign>`.
-- `route` refuses an unreadable `decisions.md`. The other `kit-status` screens still read it as no open decisions.
+- `route` refuses an unreadable `decisions.md`, review or spec file. The other `kit-status` screens still read an
+  unreadable `decisions.md` as no open decisions, and an unreadable review or spec file as absent.
 - Nothing here was measured by a sweep.
