@@ -23,6 +23,8 @@ The rest of a heads-up is only text, and nothing shows that a real lead heeds it
 - A held task isn't handed out, and `task start` on it exits 3. It stays pending and uses no try. A task in hand goes
   on: `hawthorne stop` interrupts it.
 - When only held or parked work is left, the run wraps up what it finished and stops with `all-parked`.
+- When a hold is released while the lead wraps up that spec as partial, the wrap-up is refused (exit 2), and `next` hands
+  out the freed work (D-2).
 - A list of heads-ups that can't be read holds every pending task.
 
 **What you see (R20 to R25)**
@@ -46,7 +48,7 @@ The rest of a heads-up is only text, and nothing shows that a real lead heeds it
 From `git diff --name-only main HEAD -- tests/`:
 
 - New: `tests/test-headsup-send-0-10-0.sh`, `tests/test-headsup-guard-0-10-0.sh`, `tests/test-headsup-next-0-10-0.sh`,
-  `tests/test-headsup-prop-0-10-0.sh` and `tests/test-headsup-report-0-10-0.sh`.
+  `tests/test-headsup-prop-0-10-0.sh`, `tests/test-headsup-report-0-10-0.sh` and `tests/test-headsup-review1-0-10-0.sh`.
 - The user's locked edit: `tests/test-kit-guard-bash-0-6-2.sh`, `headsup` in the pinned verb list (commit `c7d3e71`,
   D-1).
 
@@ -62,6 +64,10 @@ No mock changed.
   held work goes to a re-plan.
 - A heads-up waits for the lead's next step, which can be an hour or more away.
 - No real run has used it.
+- A held task that was started and then failed is pending in the run file, but `kit-status` still shows it as in
+  progress (review r1, F3). `kit-status` has no action that puts a started task back.
+- After a hold, the command says that the spec is wrapped up at the lead's next step. When another spec goes first, that
+  comes later, and the hold can be released until then.
 - An older `hawthorne` reads the heads-ups as an unknown field, and ignores their holds.
 - In a run folder that can't be written, `next` still prints its answer, then waits about 10 seconds trying to record
   that a heads-up was shown.
