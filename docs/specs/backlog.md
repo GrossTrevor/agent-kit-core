@@ -3215,3 +3215,85 @@ A Hawthorne run's guard reads the text of a whole Bash command as commands. On 2
 - **Revisit when:** none
 
 core-0-10-0-judge records in each run file, for every overnight decision put to the judge, the lead's option, the judge's option, its confidence and the outcome, and the morning report shows them. Nothing counts them across runs, so nobody can see whether the judge ever disagrees, or how often a night parked a task because it gave no answer. Add both counts to `kit-metrics`, from the run files. About one decision a night is made, so it needs a few weeks of runs with the key set before it says anything.
+
+### B-376: The judge folder is not checked again when the answer is read
+- **Kind:** follow-up · **Size:** S · **Target:** none
+- **Status:** open · **Filed:** 2026-12-29
+- **Source:** core-0-10-0 S6 night, review r3
+- **Revisit when:** none
+
+`hw_judge_gate` (`lib/hawthorne/judge.sh`) checks that `judge/` isn't a link, compares the question file and then reads the answer. If another process swaps the folder for a link between those steps, the answer behind the link is recorded (review r3 of core-0-10-0-judge, P1, `repro.sh swap` in `repro-s6-r3/`). It needs a swap inside one call. Fix: check the folder once more after the answer is copied, and refuse.
+
+### B-377: Health and the dry run check the judge command with x, not with the real paths and prompt
+- **Kind:** follow-up · **Size:** S · **Target:** none
+- **Status:** open · **Filed:** 2026-12-29
+- **Source:** core-0-10-0 S6 night, review r3 and T4
+- **Revisit when:** none
+
+`kit-info health` and the dry run fill `DECISION_JUDGE_CMD` with `x`, not with the paths and the prompt that `hawthorne decide` uses. So both pass, and then every overnight decision is refused, when a kit's forbidden pattern matches only the real command (review r3 of core-0-10-0-judge, P2, `more.sh health` in `repro-s6-r3/`), or when the checkout's or the core's path holds a space or another character outside `[A-Za-z0-9._/+-]`. It fails closed, but the user finds out in the morning. Fix: have the dry run, which knows the checkout, fill in the real paths and prompt and say why `decide` would refuse. The dry run also says nothing of a key that lacks a placeholder or can't be read; health does.
+
+### B-378: No test makes a second decide through a linked judge folder
+- **Kind:** follow-up · **Size:** S · **Target:** none
+- **Status:** open · **Filed:** 2026-12-29
+- **Source:** core-0-10-0 S6 night, review r3
+- **Revisit when:** none
+
+After a refusal that couldn't be written through a linked `judge/` folder, a second `hawthorne decide` with an agreeing answer exits 3. Review r3 of core-0-10-0-judge checked that by hand; no committed test does, and `tests/test-judge-review2-0-10-0.sh` stays green with the link check in `hw_judge_gate` taken out. Add the case in a new test file.
+
+### B-379: The judge property test flags a correct recording for some seeds (a locked test, the edit is the user)
+- **Kind:** follow-up · **Size:** S · **Target:** none
+- **Status:** open · **Filed:** 2026-12-29
+- **Source:** core-0-10-0 S6 night, fix round 2
+- **Revisit when:** none
+
+`PROP_SEED=23 PROP_N=100 bash tests/test-judge-prop-0-10-0.sh` fails at the workspace mock's case 69, and the gate is right. After an ask, `one_case` calls `opinion "$k" "$recm"`, so the judge's "other" answer is built from the first recommendation and not from the option the lead put forward. With a recommendation of C and a lead on A, "other" is A: the judge agrees, the decision is recorded, and the model flags it. The default seed, which `tests/run.sh` uses, passes. With `$lead` in that call, seed 23 passes 208 of 208 (review r3 of core-0-10-0-judge, in a scratch copy). The calls that plant or rewrite an answer use `$recm` too and need the same look. The file is locked, so the edit is the user's.
+
+### B-380: Two hawthorne decide calls for one decision are not kept apart
+- **Kind:** follow-up · **Size:** S · **Target:** none
+- **Status:** open · **Filed:** 2026-12-29
+- **Source:** core-0-10-0 S6 night, review r2
+- **Revisit when:** none
+
+Two `hawthorne decide` calls at once for the same decision, with the judge on, aren't kept apart. A refusal that the other call records after this one wrote `agreed` doesn't stop it (N2), and of two agreeing calls the second writes `refused` over a decision already recorded, so the morning report lists it as both decided and refused (N3). Review r2 of core-0-10-0-judge, `codex.sh` case 1 and `repro.sh twice` in `repro-s6-r2/`. A run has one lead, which makes one call at a time, so it is a known limit. Fix: one lock around the whole command, taken before the entry is read.
+
+### B-381: The judge key comes from an adapter loaded earlier than it is checked
+- **Kind:** follow-up · **Size:** S · **Target:** none
+- **Status:** open · **Filed:** 2026-12-29
+- **Source:** core-0-10-0 S6 night, review r2
+- **Revisit when:** none
+
+`hw_judge_cmd` (`lib/hawthorne/judge.sh`) checks that the adapter is readable now, but uses the values loaded when the command started. An adapter that couldn't be read then and can be a moment later counts as an empty key, and the decision is recorded without the judge (review r2 of core-0-10-0-judge, N5, `codex.sh` case 4 in `repro-s6-r2/`). A known limit. Fix: load the adapter again in `hw_judge_cmd`, which already runs in a subshell, so that the check and the value come from the same moment.
+
+### B-382: The question for the judge can lose options that the floor still sees
+- **Kind:** follow-up · **Size:** S · **Target:** none
+- **Status:** open · **Filed:** 2026-12-29
+- **Source:** core-0-10-0 S6 night, review r1
+- **Revisit when:** none
+
+An indented bold line under an option, such as `**Cost:** ten minutes`, ends the options in the question that `hw_judge_question` builds, while `hw_brief_floor` ends them only at a line that starts with `**`. The judge is then asked with option B missing, and its agreement means little. plan.md of core-0-10-0-judge settled how a field ends, so it shipped as a known limit; none of the 337 reversible entries in this repo's decision logs has such a line (review r2). Fix: refuse to ask when the question holds fewer option letters than the floor finds. Repro: `repro.sh options` in `repro-s6-r1/`.
+
+### B-383: decision answer cannot be told which entry text it answers
+- **Kind:** follow-up · **Size:** S · **Target:** none
+- **Status:** open · **Filed:** 2026-12-29
+- **Source:** core-0-10-0 S6 night, review r1
+- **Revisit when:** none
+
+`hawthorne decide` compares the log's entry with the text the judge saw just before it records the answer, but `kit-status decision answer` writes to whatever is in the log when it runs. A change in between is recorded as decided. An expected hash that `decision answer` checks under the log's lock would close that window, with or without a judge. From review r1 of core-0-10-0-judge, finding 4; a known limit.
+
+### B-384: decision add files a brief again when its heading holds a backslash
+- **Kind:** kit-issue · **Size:** S · **Target:** none
+- **Status:** open · **Filed:** 2026-12-29
+- **Versions:** core 0.9.1, web-agent-kit 2026.12.27
+- **Source:** core-0-10-0 S6 night, T2
+- **Revisit when:** none
+
+`cmd_dec_add` (`lib/status/decisions.sh`) looks for a brief that is already logged by comparing headings that come through jq's `@tsv`, which doubles a backslash. A heading that holds one never matches itself, so adding the same brief twice gives two entries. Reproduced by the T2 test-writer of core-0-10-0-judge. With the judge on it matters more: each `hawthorne decide` for such a brief gets a new D-id and asks again, so it is never decided. It fails safe. Fix: compare the headings in jq, or undo the escaping.
+
+### B-385: The run guard took an option of kit-info health for one that skips git hooks
+- **Kind:** kit-issue · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-29
+- **Versions:** core 0.9.1, web-agent-kit 2026.12.27
+- **Source:** core-0-10-0 S6 night, T1
+- **Revisit when:** none
+
+During the S6 night (2026-12-29) the installed run guard refused an agent's Bash call that ran `kit-info health` with its own `--no-verify` option in a loop, as "skipping git hooks". By the agent's account the line held no git command. Which part tripped the pattern wasn't isolated. The test files run the same command from inside a script, which passes.

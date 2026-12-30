@@ -76,7 +76,8 @@ From `git diff --name-only main HEAD -- tests/`:
 - When the printed line is lost after the ask, the next `decide` finds no answer and refuses.
 - Question and answer files in `.agent/hawthorne/judge/` are never cleaned up. They are removed only when a refusal
   can't be written to the run file; if they can't be removed either, a later agreeing answer can still be recorded.
-  Through a linked `judge/` folder they aren't removed, and no answer counts while it is a link.
+  Through a linked `judge/` folder they aren't removed, and no answer counts while it is a link. A folder
+  swapped for a link in the middle of one `decide` isn't noticed (B-376).
 - Two `decide` calls at once for one decision aren't kept apart: a recorded decision can also be listed as refused, or a
   refusal by the other call can be passed over.
 - An adapter that was unreadable when the command started and is readable a moment later counts as an empty key.
@@ -87,7 +88,8 @@ From `git diff --name-only main HEAD -- tests/`:
 - An answer with a duplicated JSON key is read with the last one.
 - The dry run says nothing of a key that can't be read or lacks a placeholder. `kit-info health` does.
 - With the key set, a checkout or core path that holds a space, or another character besides letters, digits and
-  `. _ / + -`, refuses every decision. Health doesn't check paths.
+  `. _ / + -`, refuses every decision. Health and the dry run fill the command with `x`, so they don't see that,
+  nor a forbidden pattern of the kit's that matches only the real paths or prompt (B-377).
 - `kit-status decision add` files a brief again when its heading holds a backslash (older than this spec). With the
   judge on, the second `decide` then asks under a new D-id and records nothing. The skill tells the lead never to ask
   twice, so the task should park.
