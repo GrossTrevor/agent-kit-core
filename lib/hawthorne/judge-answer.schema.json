@@ -1,0 +1,10 @@
+{
+  "type": "object",
+  "properties": {
+    "option": { "type": "string", "description": "The letter of one option of the question, or none" },
+    "confidence": { "type": "string", "enum": ["high", "medium", "low"] },
+    "reason": { "type": "string", "description": "One or two sentences" }
+  },
+  "required": ["option", "confidence", "reason"],
+  "additionalProperties": false
+}
