@@ -54,7 +54,8 @@ would still exit 4, and the lead would have only the printed line to go by. No r
 From `git diff --name-only main HEAD -- tests/`:
 
 - New: `tests/test-judge-key-0-10-0.sh`, `tests/test-judge-decide-0-10-0.sh`, `tests/test-judge-prop-0-10-0.sh`,
-  `tests/test-judge-report-0-10-0.sh`, `tests/test-judge-text-0-10-0.sh` and `tests/test-judge-review1-0-10-0.sh`.
+  `tests/test-judge-report-0-10-0.sh`, `tests/test-judge-text-0-10-0.sh`, `tests/test-judge-review1-0-10-0.sh` and
+  `tests/test-judge-review2-0-10-0.sh`.
 - Mock: one added line, `DECISION_JUDGE_CMD=`, in `tests/mocks/web/kit/adapter.conf`.
 - The user's locked edits: `tests/fixtures/kit-info-defaults.tsv`, `tests/fixtures/kit-info-full.tsv` and
   `tests/fixtures/render-0.4.0.sha256`.
@@ -75,6 +76,12 @@ From `git diff --name-only main HEAD -- tests/`:
 - When the printed line is lost after the ask, the next `decide` finds no answer and refuses.
 - Question and answer files in `.agent/hawthorne/judge/` are never cleaned up. They are removed only when a refusal
   can't be written to the run file; if they can't be removed either, a later agreeing answer can still be recorded.
+  Through a linked `judge/` folder they aren't removed, and no answer counts while it is a link.
+- Two `decide` calls at once for one decision aren't kept apart: a recorded decision can also be listed as refused, or a
+  refusal by the other call can be passed over.
+- An adapter that was unreadable when the command started and is readable a moment later counts as an empty key.
+- An indented bold line under an option drops the later options from the question. None of this repo's 337 real entries
+  has one.
 - The key emptied between the ask and the answer switches the judge off for that decision, also for one already refused
   (R2 is read literally).
 - An answer with a duplicated JSON key is read with the last one.

@@ -141,7 +141,9 @@ _hj_refuse() {  # _hj_refuse <slug> <D-id> <why> [<more fields>]: records it whe
   if ! { _hj_f=$(jq -cn --argjson x "$_hj_x" --arg w "$3" '$x + {state: "refused", why: $w}') \
     && (_hj_record "$1" "$2" "$_hj_f") >/dev/null 2>&1; }; then
     # The record still says asked, and the gate takes no answer without its question.
-    rm -f -- "$HW_DIR/judge/$RUN-$1-$2.md" "$HW_DIR/judge/$RUN-$1-$2.json" 2>/dev/null
+    # Through a linked folder these names would be someone else's files.
+    [[ ! -d "$HW_DIR/judge" || -L "$HW_DIR/judge" ]] \
+      || rm -f -- "$HW_DIR/judge/$RUN-$1-$2.md" "$HW_DIR/judge/$RUN-$1-$2.json" 2>/dev/null
   fi
   _hj_park "$2" "$3"
 }
@@ -198,9 +200,9 @@ hw_judge_gate() {
     refused) _hj_park "$2" "it was already refused in this run" ;;
     *) _hj_park "$2" "its record in the run file can't be read" ;;
   esac
-  # A refusal the run file couldn't take removes the question, so this is what keeps it refused.
-  [[ "$_hj_state" == none ]] || [[ -f "$_hj_q" && ! -L "$_hj_q" ]] \
-    || _hj_refuse "$1" "$2" "its question file is gone, so no answer can count"
+  # A refusal the run file couldn't take removes the question, or leaves a linked folder, so this keeps it refused.
+  [[ "$_hj_state" == none ]] || [[ -f "$_hj_q" && ! -L "$_hj_q" && ! -L "${_hj_q%/*}" ]] \
+    || _hj_refuse "$1" "$2" "its question file is gone or its folder is a link, so no answer can count"
 
   if (( _hj_rc != 0 )); then
     _hj_new='{}'
@@ -214,6 +216,9 @@ hw_judge_gate() {
   [[ $(jq -r --arg h "$_hj_sha" --arg l "$_hj_lead" 'if .sha == $h and .lead == $l then "same" else "changed" end' <<<"$_hj_rec") == same ]] \
     || _hj_refuse "$1" "$2" "the log's entry or the lead's option changed after the judge was asked"
   hw_judge_question "$4" || _hj_refuse "$1" "$2" "the question can't be built from the log's entry"
+  # The judge answered the file, which another call may have written. cmp, as $(<file) drops newlines and NULs.
+  printf '%s' "$HW_JUDGE_QUESTION" | cmp -s - "$_hj_q" \
+    || _hj_refuse "$1" "$2" "its question file doesn't hold the question for the log's entry"
   _hj_res=$(hw_judge_read "$_hj_a" "$_hj_lead" "$HW_JUDGE_LETTERS") || _hj_res=""
   [[ -n "$_hj_res" ]] || _hj_refuse "$1" "$2" "the answer can't be checked"
   if [[ $(jq -r 'if .why == null then "agreed" else "no" end' <<<"$_hj_res") != agreed ]]; then
