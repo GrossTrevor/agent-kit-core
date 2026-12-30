@@ -3,6 +3,10 @@
 # hawthorne's state: the run file and what the lead asks and tells it. A script owns this rather than the lead's
 # memory, so retries and stop conditions hold through compaction, a crash or a confused model.
 
+# By this file's own path: tests load run.sh alone, without CORE_HOME.
+# shellcheck source-path=SCRIPTDIR source=headsup.sh
+. "$(dirname "${BASH_SOURCE[0]}")/headsup.sh"
+
 die() { printf 'hawthorne: %s\n' "$*" >&2; exit 2; }
 say() { printf '%s\n' "$*"; }
 # The 12 stop reasons (R24): a run's stop_reason is null or one of these. ADAPTER.md's Notifier section names them too.

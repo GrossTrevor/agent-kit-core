@@ -119,7 +119,7 @@ HW_FORBIDDEN=(
   "a package script that deploys or publishes|${HW_CF}(npm|pnpm|yarn|bun)([[:space:]]+run)?[[:space:]]+[^[:space:]]*(deploy|publish|release|promote)[^[:space:]]*${HW_E}"
   "starting another Claude session|${HW_CF}claude${HW_E}"
   "turning off permissions or the sandbox|--dangerously-skip-permissions|--allow-dangerously-skip-permissions|dangerouslyDisableSandbox"
-  "the user's own Hawthorne commands|${HW_CF}hawthorne[[:space:]]+(approve|start|resume|stop|overlay|init)${HW_E}"
+  "the user's own Hawthorne commands|${HW_CF}hawthorne[[:space:]]+(approve|start|resume|stop|overlay|init|headsup)${HW_E}"
   "the user's own Moab commands|${HW_CF}moab[[:space:]]+(plan|init|lint|approve|prep|preflight|start|stop|resume|close|checkin)${HW_E}"
   "the user's own status marks|${HW_CF}kit-status[[:space:]]+mark${HW_E}"
   "answering a decision as the user (use hawthorne decide)|${HW_CF}kit-status[[:space:]]+decision[[:space:]]+answer${HW_E}"
@@ -131,7 +131,7 @@ HW_FORBIDDEN+=("rewriting history (use hawthorne fold)|${HW_C}${HW_GW}([[:space:
 # R7 (G-8): the user's own Hawthorne or Moab commands behind a scheduler (systemd-run, at, batch, crontab) in command
 # position, in either order on the line. Also read on the whole command with newlines folded, since at and batch read
 # a heredoc. Keep the verb lists like the two entries above, and like hooks/kit-guard-bash.sh's G-8 copy.
-hw_sv="(^|[^A-Za-z0-9_.-])(hawthorne[[:space:]]+(approve|start|resume|stop|overlay|init)|moab[[:space:]]+(plan|init|lint|approve|prep|preflight|start|stop|resume|close|checkin))${HW_E}"
+hw_sv="(^|[^A-Za-z0-9_.-])(hawthorne[[:space:]]+(approve|start|resume|stop|overlay|init|headsup)|moab[[:space:]]+(plan|init|lint|approve|prep|preflight|start|stop|resume|close|checkin))${HW_E}"
 hw_ss="${HW_C}([^[:space:];&|\"'()]*/)?${HW_Q}(systemd-run|at|batch|crontab)${HW_E}"
 HW_SCHED_I=${#HW_FORBIDDEN[@]}
 HW_FORBIDDEN+=("the user's own Hawthorne or Moab commands, behind a scheduler|${hw_ss}.*${hw_sv}|${hw_sv}.*${hw_ss}")

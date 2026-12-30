@@ -201,7 +201,7 @@ kg_g8() {
   # and g: 1 when the command, quotes and backslashes taken out, names hawthorne, moab or CLAUDECODE. A line with no
   # record has every flag 0. The patterns go through the environment, which awk doesn't unescape, and match a line
   # padded with spaces.
-  local vm='[^A-Za-z0-9_.-](hawthorne[[:space:]]+(approve|start|resume|stop|overlay|init)|moab[[:space:]]+(plan|init|lint|approve|prep|preflight|start|stop|resume|close|checkin))[[:space:];&|)<>"'"'"'`]'
+  local vm='[^A-Za-z0-9_.-](hawthorne[[:space:]]+(approve|start|resume|stop|overlay|init|headsup)|moab[[:space:]]+(plan|init|lint|approve|prep|preflight|start|stop|resume|close|checkin))[[:space:];&|)<>"'"'"'`]'
   local cc='[^A-Za-z0-9_]CLAUDECODE[^A-Za-z0-9_]' sp='[][$`{*?]'
   local pq='[|][[:space:]]*((sudo|env|exec|command|nohup)[[:space:]]+)*([^[:space:];&|]*/)?(bash|sh|dash|ksh|zsh|source|[.]|eval|xargs)[[:space:];&|)<>]'
   local kw='env|unset|export|declare|typeset|local|printf|read|mapfile|readarray|alias|hash|systemd-run|crontab|at|batch|hawthorne|moab|CLAUDECODE|sudo|su|runuser|doas|setpriv|exec|[$*?[,]'
@@ -305,7 +305,7 @@ kg_g8() {
           v=${w[i+1]:-}; v=${v:0:16}; v=${v%%[<>]*}
           case "$v" in ''|'$'*|-*) pw=1 ;; esac  # a verb not written out (moab "$@", moab {} c1) counts
           case "$x" in
-            *hawthorne) case "$v" in approve|start|resume|stop|overlay|init) pw=1 L_v[li]=1 ;; esac ;;
+            *hawthorne) case "$v" in approve|start|resume|stop|overlay|init|headsup) pw=1 L_v[li]=1 ;; esac ;;
             *) case "$v" in plan|init|lint|approve|prep|preflight|start|stop|resume|close|checkin) pw=1 L_v[li]=1 ;; esac ;;
           esac ;;
       esac
