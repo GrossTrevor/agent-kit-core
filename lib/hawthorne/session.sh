@@ -238,6 +238,7 @@ cmd_status() {
   say "$(hw_counts)"
   say "current task: $cur"
   local left; left=$(hw_deadline); if [[ -n "$left" ]]; then say "budget left: $(hw_duration "$(( ${left%.*} > 0 ? ${left%.*} : 0 ))")"; fi
+  hw_hu_lines all
   say "--- run file: ${RUN_MD#"$MAIN"/}"
   tail -n 6 "$RUN_MD"
 }
@@ -345,6 +346,7 @@ cmd_resume() {
   printf '%s\n' "$RUN" > "$HW_DIR/current"
   hw_approval_line
   if (( new_overlay )) && [[ -f "$dir/pinned.json" ]]; then hw_print_pins "$dir/pinned.json"; fi  # what the guard will read
+  hw_hu_lines holds  # a hold outlives the night it was sent in
   hw_launch
   say "hawthorne: run $RUN resumed. $(hw_counts)."
 }
