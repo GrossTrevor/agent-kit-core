@@ -1,0 +1,14 @@
+diff --git a/tests/test-judge-prop-0-10-0.sh b/tests/test-judge-prop-0-10-0.sh
+index 62e1c1b..d3e7f0a 100755
+--- a/tests/test-judge-prop-0-10-0.sh
++++ b/tests/test-judge-prop-0-10-0.sh
+@@ -126,7 +126,8 @@ opinion() {  # opinion <kind> <the lead's option> <file>: the judge's answer; pr
+     prose) printf 'I agree: option %s, high confidence.\n' "$o" > "$3" ;;
+     *) printf '{"option": "%s", "confidence": "%s", "reason": "r"}\n' "$o" "$c" > "$3" ;;
+   esac
+-  echo -
++  # The lead may have put the other option forward, and then this answer agrees with it (B-379)
++  if [[ "$1" == other ]]; then echo "$o"; else echo -; fi
+ }
+ KINDS=(high high high high high medium medium medium low low other other none unknown both missing missing missing missing list two prose)
+ LINE_ERE='^judge-tool --schema [A-Za-z0-9._/+-]+ -o [A-Za-z0-9._/+-]+ "[^"$`\\]+"$'
