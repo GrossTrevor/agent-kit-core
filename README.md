@@ -7,7 +7,8 @@ What it holds:
 
 - **Hawthorne** (`bin/hawthorne`, `skills/hawthorne/`): the unattended overnight run. `/hawthorne prep` clears every
   question and permission prompt while the user is at the keyboard; the run never asks, decides only inside the
-  delegation rules, parks the rest, commits locally only, and writes a morning report.
+  delegation rules, parks the rest, commits locally only, and writes a morning report. A kit that sets
+  `DECISION_JUDGE_CMD` adds an independent judge: a decision is recorded only when the judge names the same option.
 - **Moab** (`bin/moab`, `skills/moab/`, experimental): a campaign over several nights, one Hawthorne stage a night,
   with a ten-minute check-in each morning. `/moab plan` writes `campaign.md` with the user (goal, done, budget,
   one-night stages with exit criteria, risks, rollback, delegation); `/moab checkin` clears last night and prepares
