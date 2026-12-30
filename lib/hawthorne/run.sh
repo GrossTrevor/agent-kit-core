@@ -947,6 +947,7 @@ cmd_decide() {
   if ! floor=$(hw_brief_floor "$entry" "$opt"); then
     say "OUTSIDE THE RULES: $d in the log: $floor. Park the task with this brief: hawthorne task <slug> <id> park --kind decision --d $d"; exit 3
   fi
+  hw_judge_gate "$slug" "$d" "$opt" "$entry"  # exits unless the key is empty or the judge agrees
   tmp=$(mktemp); printf 'Option %s. %s\nTo reverse: %s (cost: %s)\n' "$opt" "$why" "$rev" "$cost" > "$tmp"
   if ! hw_kit decision answer "$slug" "$d" --status decided-by-hawthorne --answer-file "$tmp" >/dev/null; then rm -f "$tmp"; die "couldn't record the answer to $d"; fi
   rm -f "$tmp"

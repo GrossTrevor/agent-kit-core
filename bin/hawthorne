@@ -27,7 +27,7 @@
 #   hawthorne halt verify-broken|same-failure|context|usage|other [--detail <text>]
 #   hawthorne fold <slug> [--repo <r>]   with RUN_FOLD_FIXUPS=on: fold the night's fixup! commits into what they fix
 # State: .agent/hawthorne/run-<ts>.json, rendered to run-<ts>.md after every change. Exit: 0 fine, 2 refused,
-# 3 outside the rules (the lead parks the task instead). HAWTHORNE_NOW (epoch seconds) fakes the clock in tests.
+# 3 outside the rules (park instead), 4 run decide's judge line, then decide again. HAWTHORNE_NOW fakes the clock in tests.
 # shellcheck source-path=SCRIPTDIR
 set -uo pipefail
 
@@ -43,6 +43,8 @@ HLIB="$CORE_HOME/lib/hawthorne"
 . "$CORE_HOME/lib/owner.sh"
 # shellcheck source=../lib/hawthorne/policy.sh
 . "$HLIB/policy.sh"
+# shellcheck source=../lib/hawthorne/judge.sh
+. "$HLIB/judge.sh"
 # shellcheck source=../lib/hawthorne/run.sh
 . "$HLIB/run.sh"
 # shellcheck source=../lib/hawthorne/overlay.sh
