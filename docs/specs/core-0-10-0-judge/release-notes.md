@@ -54,7 +54,7 @@ would still exit 4, and the lead would have only the printed line to go by. No r
 From `git diff --name-only main HEAD -- tests/`:
 
 - New: `tests/test-judge-key-0-10-0.sh`, `tests/test-judge-decide-0-10-0.sh`, `tests/test-judge-prop-0-10-0.sh`,
-  `tests/test-judge-report-0-10-0.sh` and `tests/test-judge-text-0-10-0.sh`.
+  `tests/test-judge-report-0-10-0.sh`, `tests/test-judge-text-0-10-0.sh` and `tests/test-judge-review1-0-10-0.sh`.
 - Mock: one added line, `DECISION_JUDGE_CMD=`, in `tests/mocks/web/kit/adapter.conf`.
 - The user's locked edits: `tests/fixtures/kit-info-defaults.tsv`, `tests/fixtures/kit-info-full.tsv` and
   `tests/fixtures/render-0.4.0.sha256`.
@@ -67,9 +67,14 @@ From `git diff --name-only main HEAD -- tests/`:
 - A reworded question gets a new D-id, and so a new ask. Both show in the report.
 - A hint inside an option or the context, such as "(recommended)", reaches the judge.
 - The question drops what it doesn't recognize. A context or option line that opens with bold text or "recommend", or
-  is a heading, ends that field, so the judge can see less than the brief holds.
+  is a heading, ends that field, so the judge can see less than the brief holds. When such a line holds "recommend"
+  (an indented line that merely starts with it aside), no later field opens, so a brief whose options follow it is
+  refused.
+- The log's entry is compared once more just before the answer is recorded. A change after that comparison is still
+  recorded.
 - When the printed line is lost after the ask, the next `decide` finds no answer and refuses.
-- Question and answer files in `.agent/hawthorne/judge/` are never cleaned up.
+- Question and answer files in `.agent/hawthorne/judge/` are never cleaned up. They are removed only when a refusal
+  can't be written to the run file; if they can't be removed either, a later agreeing answer can still be recorded.
 - The key emptied between the ask and the answer switches the judge off for that decision, also for one already refused
   (R2 is read literally).
 - An answer with a duplicated JSON key is read with the last one.
