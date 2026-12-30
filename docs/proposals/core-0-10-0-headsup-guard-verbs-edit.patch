@@ -1,0 +1,22 @@
+diff --git a/tests/test-kit-guard-bash-0-6-2.sh b/tests/test-kit-guard-bash-0-6-2.sh
+index a85d0e5..8edc1e3 100755
+--- a/tests/test-kit-guard-bash-0-6-2.sh
++++ b/tests/test-kit-guard-bash-0-6-2.sh
+@@ -290,7 +290,7 @@ for c in "agent-verify sign-off" "agent-verify sign-off --yes"; do allows "web a
+ # =====================================================================================================================
+ # G-8 (R14): the user's Hawthorne and Moab verbs behind a scheduler, or with CLAUDECODE cleared or set
+ # =====================================================================================================================
+-HV=(approve start resume stop overlay init)
++HV=(approve start resume stop overlay init headsup)
+ MV=(plan init lint approve prep preflight start stop resume close checkin)
+ # The lists must be policy.sh's (design §2: the shell guard copies them, with a comment to keep them alike)
+ POL="$CORE/lib/hawthorne/policy.sh"
+@@ -328,7 +328,7 @@ G8_M=(  # mentions
+   "echo 'the user runs $HWN start at night, from their own shell'"
+   "grep -n 'unset CLAUDECODE' docs/notes.md"
+ )
+-eq "G-8 fixture: 17 verbs, 9 forms each; 2 each in turn; 9 single" "${#G8_R[@]} ${#G8_RX[@]} ${#G8_S[@]}" "153 34 9"
++eq "G-8 fixture: 18 verbs, 9 forms each; 2 each in turn; 9 single" "${#G8_R[@]} ${#G8_RX[@]} ${#G8_S[@]}" "162 36 9"
+ for c in "${G8_R[@]}" "${G8_RX[@]}" "${G8_A[@]}" "${G8_M[@]}"; do parses "G-8" "$c"; done
+ for c in "${G8_R[@]}"; do refuses "web, G-8: a user verb behind a scheduler or with CLAUDECODE cleared or set" "$WEB_A" "$RW" "$c"; done
+ for c in "${G8_RX[@]}"; do refuses "workspace, G-8: a user verb behind a scheduler or with CLAUDECODE cleared or set" "$WS_A" "$W" "$c"; done
