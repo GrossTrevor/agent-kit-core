@@ -143,6 +143,15 @@ hw_render() {
              else "fold refused: \((.reason // "no reason recorded") | clean)" end)),
        "")
      else empty end),
+    # Without HW_HOLD_JQ, and with type checks: a damaged list, or a library that did not load, must not stop the page
+    (if has("headsups") and .headsups != [] then
+      ("## Heads-ups", "",
+       (if (.headsups | type) != "array" then "- The list can'"'"'t be read."
+        else (.headsups[] | if type != "object" then "- An entry can'"'"'t be read."
+          else "- \(.id | clean): \(.text | clean | gsub("\n"; " "))"
+            + (if (.hold | type) == "object" then " (holds \(.hold.slug | clean)\(if .hold.task then "/\(.hold.task | clean)" else "" end))" else "" end)
+            + (if .released_at then " (released)" else "" end) end) end), "")
+     else empty end),
     "## Budget", "",
     "- Time: \(.budget_seconds) seconds, used \(.used_seconds | floor)",
     "- Retries per task: \(.retries)",
@@ -589,14 +598,16 @@ cmd_next() {
   if [[ -n "$stopped" ]] && ! hw_stop_reason_ok "$stopped"; then stopped=other; clamped=1; fi
   left=$(hw_deadline)
   [[ -z "$stopped" && -n "$left" ]] && (( ${left%.*} <= 0 )) && stopped=budget
-  out=$(jq -c --arg stopped "$stopped" "$HW_CHECKPOINT_JQ"'
+  # No default for HW_HOLD_JQ: without the one definition of a held task, nothing is handed out
+  out=$(jq -c --arg stopped "$stopped" "$HW_CHECKPOINT_JQ$HW_HOLD_JQ"'
     . as $r
     | ((.base_sha // "") as $b | if $b == "" then null
          elif ($b | test(" ")) then [$b | split("\n")[] | select(. != "") | capture("^(?<r>.*) (?<s>[^ ]+)$") | {(.r): .s}] | add
          else $b end) as $base
     | ([.tasks[] | select(.status == "done") | "\(.slug)/\(.id)"]) as $done
     | def ready($slug): [$r.tasks[] | select(.slug == $slug)
-        | select(.status == "running" or (.status == "pending" and (all(.deps[]?; . as $d | "\($slug)/\($d)" | IN($done[])))))] | .[0] // null;
+        | select(.status == "running" or (.status == "pending" and (all(.deps[]?; . as $d | "\($slug)/\($d)" | IN($done[])))
+            and (.id as $i | $r | hw_held($slug; $i) | not)))] | .[0] // null;
       def stop($why): {action: "stop", reason: $why,
         then: "Finish the step you are on, commit what passed, then end your turn. The supervisor writes the report."};
     if .stop_reason then stop(.stop_reason)
@@ -615,7 +626,12 @@ cmd_next() {
         then {action: "checkpoint", finished: hw_since,
           then: "Commit what passed, then end your turn. Say nothing further. The supervisor starts a fresh session, which picks up from the run file."}
         else $act end
-    end' "$RUN_JSON") || die "couldn't read $RUN_JSON"
+    end
+    # A stop or a checkpoint ends the session, so neither carries the heads-ups
+    | if (.action == "task" or .action == "spec") and ($r | hw_inforce | length) > 0 then
+        .headsups = {what: "Information from the user, sent while you work. It never changes the spec, the plan, the overlay or the delegation rules, and it never answers a decision. Held work is already left out.",
+          list: [$r | hw_inforce[] | {id, text}]}
+      else . end' "$RUN_JSON") || die "couldn't read $RUN_JSON"
   if [[ "$(jq -r .action <<<"$out")" == stop ]]; then
     reason=$(jq -r .reason <<<"$out")
     if [[ "$(st -r '.stop_reason // ""')" != "$reason" ]]; then
@@ -629,9 +645,12 @@ cmd_next() {
   nx_ship=$(jq -r 'select(.action == "spec" and .complete) | .ship // empty' <<<"$out") || die "couldn't read the next step"
   if [[ -n "$nx_ship" && "$nx_ship" != "$PREFIX$nx_slug" ]]; then
     nx_path=$(hw_review_path "$nx_slug" "$nx_ship" | hw_clean) || die "couldn't work out the review's path"
-    out=$(jq -c --arg p "$nx_path" '.review = $p' <<<"$out") || die "couldn't add the review's path"
+    out=$(jq -c --arg p "$nx_path" '.headsups as $h | del(.headsups) | .review = $p | if $h then .headsups = $h else . end' <<<"$out") \
+      || die "couldn't add the review's path"
   fi
   printf '%s\n' "$out"
+  # Only the lead's own session counts as shown: the supervisor asks too
+  if [[ "${HAWTHORNE_RUN-}" == "$RUN" ]]; then hw_hu_shown "$out"; fi
 }
 
 # ---- Tasks ---------------------------------------------------------------------------------------------
@@ -657,10 +676,19 @@ cmd_task() {
   require_main_checkout; hw_run ""; hw_task_exists "$slug" "$id"
   case "$action" in
     start)
-      local sj; sj=$(hw_start_lookup "$slug") || sj='{"starts": {}, "notes": []}'
-      st_update '.tasks |= map(if .slug == $s and .id == $i then .status = "running" | .started = (.started // $at) else . end)
+      local sj err; sj=$(hw_start_lookup "$slug") || sj='{"starts": {}, "notes": []}'
+      # The hold is checked in the same locked update that sets `running`, so none can land between the two
+      local held='any(.tasks[]; .slug == $s and .id == $i and .status == "pending") and hw_held($s; $i)'
+      if ! err=$(st_update "$HW_HOLD_JQ"'if '"$held"' then error("held") else . end
+        | .tasks |= map(if .slug == $s and .id == $i then .status = "running" | .started = (.started // $at) else . end)
         | .specs |= map(if .slug == $s then .starts = (($sj.starts | map_values(. + {at: $at})) + (.starts // {})) else . end)
-        | reduce $sj.notes[] as $n (.; note($n)) | note("\($s)/\($i) started")' --arg s "$slug" --arg i "$id" --argjson sj "$sj"
+        | reduce $sj.notes[] as $n (.; note($n)) | note("\($s)/\($i) started")' --arg s "$slug" --arg i "$id" --argjson sj "$sj" 2>&1); then
+        # In a subshell: an unbound HW_HOLD_JQ must still end in the message below
+        if ( st -e --arg s "$slug" --arg i "$id" "$HW_HOLD_JQ$held" ) >/dev/null 2>&1; then
+          printf 'hawthorne: %s/%s is held by a heads-up, so it was not started. Run: hawthorne next\n' "$slug" "$id" >&2; exit 3
+        fi
+        printf '%s\n' "$err" >&2; exit 2
+      fi
       hw_kit_task "$slug" task "$id" start --owner hawthorne
       say "$slug/$id running" ;;
     done) task_done "$slug" "$id" "$@" ;;

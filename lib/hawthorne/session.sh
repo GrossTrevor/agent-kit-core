@@ -445,12 +445,13 @@ hw_record_session() {  # hw_record_session <lines to skip> <session number>: rec
   fi
   sum=$(jq -r .summary <<<"$r" | hw_note_clean)
   [[ -f "$HW_DIR/stop" ]] && stop=1
-  why=$(jq -r --argjson r "$r" --arg stop "$stop" '
+  why=$(jq -r --argjson r "$r" --arg stop "$stop" "$HW_HOLD_JQ"'
     ([.tasks[] | select(.status == "done") | "\(.slug)/\(.id)"]) as $done | . as $f
     | ([.tasks[] | select(.status == "done" or .status == "parked") | "\(.slug)/\(.id)"]) as $closed
     | (if .stop_reason or $stop != "" then false
        else any(.specs[] | select(.finished | not); . as $s | any($f.tasks[]; .slug == $s.slug
-         and (.status == "running" or (.status == "pending" and all(.deps[]?; . as $d | "\($s.slug)/\($d)" | IN($done[])))))) end) as $ready
+         and (.status == "running" or (.status == "pending" and all(.deps[]?; . as $d | "\($s.slug)/\($d)" | IN($done[]))
+           and (.id as $i | $f | hw_held($s.slug; $i) | not))))) end) as $ready
     | [(if $r.outcome == "stop-said" and $ready then "a task was ready" else empty end),
        ($r.tasks | map(select(IN($closed[]) | not)) | if length > 0 then "not done or parked: \(join(", "))" else empty end)]
     | join("; ")' "$RUN_JSON" 2>/dev/null) || why=""
@@ -503,7 +504,7 @@ hw_supervise() {
   hw_run "${1:-}"
   cd "$MAIN" || die "can't enter $MAIN"
   local v; while IFS= read -r v; do unset "$v"; done < <(hw_weakened_vars)
-  unset CLAUDECODE CLAUDE_CODE_ENTRYPOINT
+  unset CLAUDECODE CLAUDE_CODE_ENTRYPOINT HAWTHORNE_RUN
   echo $$ > "$HW_DIR/pid"; hw_touch_alive
   HW_TERM=0; trap 'HW_TERM=1' TERM INT HUP
   hw_sane_numbers

@@ -8,6 +8,7 @@
 HW_HOLD_JQ='
   def hw_hu_ok: (has("headsups") | not) or (.headsups | type == "array" and all(.[];
       type == "object" and (.id | type == "string" and test("^H-[0-9]+$")) and (.text | type == "string")
+      and has("hold") and has("shown_at") and has("released_at")
       and (.hold | . == null or (type == "object" and (.slug | type == "string") and (.task | type | . == "string" or . == "null")))
       and (.shown_at | type | . == "string" or . == "null") and (.released_at | type | . == "string" or . == "null")));
   def hw_inforce: if hw_hu_ok then [.headsups[]? | select(.released_at == null)] else [] end;
@@ -60,6 +61,16 @@ hw_hu_after_hold() {  # hw_hu_after_hold <slug>: what the hold just recorded mea
       stop) say "Nothing else in the run is ready, so the run stops." ;;
     esac
   done
+}
+
+hw_hu_shown() {  # hw_hu_shown <what next printed>: records when each id in it was first shown
+  local _hu_ids
+  _hu_ids=$(jq -c '[.headsups.list[]?.id]' <<<"$1") || return 0
+  # Nothing new means no write at all
+  st -e --argjson ids "$_hu_ids" 'any(.headsups[]?; (.id | IN($ids[])) and .shown_at == null)' >/dev/null 2>&1 || return 0
+  # The answer is already out, so a write that fails only leaves the report saying it was never seen
+  ( st_update '.headsups |= map(if (.id | IN($ids[])) and .shown_at == null then .shown_at = $at else . end)' \
+      --argjson ids "$_hu_ids" ) >/dev/null 2>&1 || return 0
 }
 
 cmd_headsup() {
