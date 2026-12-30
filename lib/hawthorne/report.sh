@@ -191,7 +191,7 @@ hw_section_needs() {
     say "Nothing in this run waits on these, but they're yours: \`/decide <spec>\`."; say ""
     printf '%s' "$open" | hw_clean; say ""
   fi
-  (( n > 0 )) || [[ -n "$held$judged$unaccounted$stuck$open" ]] ||{ say "Nothing is parked."; say ""; }
+  (( n > 0 )) || [[ -n "$held$judged$unaccounted$stuck$open" ]] || { say "Nothing is parked."; say ""; }
   hw_missing_reviews
 }
 # Specs that finished whole with no review file: they read as done everywhere else.
