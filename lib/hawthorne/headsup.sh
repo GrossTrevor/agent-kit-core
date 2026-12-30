@@ -69,7 +69,8 @@ hw_hu_shown() {  # hw_hu_shown <what next printed>: records when each id in it w
   # Nothing new means no write at all
   st -e --argjson ids "$_hu_ids" 'any(.headsups[]?; (.id | IN($ids[])) and .shown_at == null)' >/dev/null 2>&1 || return 0
   # The answer is already out, so a write that fails only leaves the report saying it was never seen
-  ( st_update '.headsups |= map(if (.id | IN($ids[])) and .shown_at == null then .shown_at = $at else . end)' \
+  # A subshell drops the EXIT trap, so it sets its own, or a kill leaves the lock behind
+  ( trap hw_unlock EXIT; st_update '.headsups |= map(if (.id | IN($ids[])) and .shown_at == null then .shown_at = $at else . end)' \
       --argjson ids "$_hu_ids" ) >/dev/null 2>&1 || return 0
 }
 
@@ -142,7 +143,8 @@ cmd_headsup() {
     _hu_why=$(st -r "${_hu_args[@]}" "$HW_HOLD_JQ$HW_HU_WHY_JQ"'hu_why') || die "couldn't read $RUN_JSON"
     [[ "$_hu_why" == ok ]] || die "${_hu_why:-could not read $RUN_JSON}"
     # Captured in a subshell, so st_update's exit on a failed check doesn't end the command without its reason
-    if _hu_out=$(st_update "$HW_HOLD_JQ$HW_HU_WHY_JQ"'if hu_why != "ok" then error("hu-recheck") else . end | '"$_hu_filter" \
+    # The trap: a subshell drops the script's, and a kill would leave the lock behind
+    if _hu_out=$(trap hw_unlock EXIT; st_update "$HW_HOLD_JQ$HW_HU_WHY_JQ"'if hu_why != "ok" then error("hu-recheck") else . end | '"$_hu_filter" \
         "${_hu_args[@]}" --arg text "$_hu_clean" --argjson base "$_hu_base" 2>&1); then
       if [[ "$_hu_rel" == true ]]; then say "$_hu_id released."; return 0; fi
       [[ "$_hu_out" =~ \[\"DEBUG:\",\"(H-[0-9]+)\"\] ]] || die "recorded, but its id can't be told: see ${RUN_MD#"$MAIN"/}"
