@@ -121,6 +121,9 @@ and `report.sh` the morning report. `policy.sh` says what a run may never do, an
 - **The script owns anything that must hold when the model doesn't:** retry counts, stop conditions, the reversibility
   floor on decisions, the report. Keep it that way. A new rule goes in the script or a hook, and the skill only says
   how to use it.
+- **The decision judge** (`judge.sh`) only adds refusals, so every failure on its path is one. `hw_judge_gate` runs after
+  the floor and is never called in `$( )`, which would swallow its exit. The report goes by the run file's `judge` list,
+  not by `DECISION_JUDGE_CMD`: a night's refusals still show after the key changes.
 - **`hawthorne-gate.sh` and `hawthorne-guard.sh` exist only in a run's overlay,** never in a kit's settings. Allow rules
   can't beat `ask` rules, so the gate (`PermissionRequest`) is what answers prompts. It doesn't fire for background
   subagents (their calls are denied), so only one foreground task runs at a time. `dontAsk` denies before the hook

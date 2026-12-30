@@ -12,6 +12,33 @@
 HW_NOTES_JQ='[.specs[] | select(.slug == $s) | (.notes // {}) | if type == "object" then to_entries[] else empty end
   | select(.key | test("^[A-Z][A-Z0-9_]{0,31}$"))
   | .value |= (tostring | gsub("[\u0000-\u001f\u007f-\u009f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]"; " "))]'
+# The judge list (hw_judge_gate) is in a file the lead can write: only a value of a shape the script writes prints bare,
+# anything else goes in a code span as one line of text. A record that can't be matched to one decision is said to be so.
+HW_JUDGE_JQ='
+def jspan: "`" + (tostring | gsub("[\u0000-\u001f\u007f-\u009f\u061c\u200e\u200f\u2028-\u202e\u2066-\u2069]"; " ")
+  | gsub("`"; "\u0027") | .[:300]) + "`";
+def jval($re): if type == "string" and test("\\A(" + $re + ")\\z") then . else jspan end;
+def jslug: jval("[a-z0-9][a-z0-9._-]*");
+def jd: jval("D-[0-9]+");
+def jopt: jval("[A-Z]|none");
+def jbad: has("judge") and (.judge | type != "array" or any(.[]; type != "object"));
+def jmarked: if (has("judge") | not) or jbad then [] else .judge as $l | [$l[] | . as $r | {r: $r,
+  ok: (($r.slug | type) == "string" and ($r.d | type) == "string" and ($r.state | IN("asked", "agreed", "refused"))
+    and ([$l[] | select(.slug == $r.slug and .d == $r.d)] | length) == 1)}] end;
+def jagreed($x): [jmarked[] | select(.ok) | .r | select(.state == "agreed" and .slug == $x.slug and .d == $x.d)
+  | "\n- **The judge:** option \(.option | jopt), \(.confidence | jval("high|medium|low")) confidence"] | join("");
+def jrow: "- \(.slug | jslug) \(.d | jd): " + ([
+    (.lead | select(. != null) | "lead: option \(jopt)"),
+    (.option | select(. != null) | "judge: option \(jopt)"),
+    (.confidence | select(. != null) | "\(jval("high|medium|low")) confidence"),
+    (.why | select(. != null) | "why: \(jspan)"),
+    (.reason | select(. != null) | "reason: \(jspan)")] | join("; "));
+def jneeds: if jbad then "The run file\u0027s judge list can\u0027t be read, so what the judge passed or refused isn\u0027t shown."
+  else jmarked as $m
+    | [([$m[] | select(.ok | not) | .r | "The judge record for \(.slug | jslug) \(.d | jd) can\u0027t be read, so what it said isn\u0027t shown."] | unique | join("\n")),
+       ([$m[] | select(.ok and .r.state == "refused") | .r | jrow] | if length == 0 then "" else "### Refused by the judge\n" + join("\n") end)]
+    | map(select(. != "")) | join("\n\n")
+  end;'
 hw_clean() { LC_ALL=C sed -E 's/\x1b\[[0-9;]*[A-Za-z]//g' | LC_ALL=C tr -d '\000-\010\013-\037\177'; }
 hw_hand_reason() {  # hw_hand_reason <slug> <id> <waiting>: the reason alone, from init's "You: <reason>; then kit-status set <slug> task <id> unblock"
   local r=${3#"You: "}; r=${r%"; then kit-status set $1 task $2 unblock"}
@@ -53,6 +80,9 @@ hw_section_needs() {
     if [[ "$d" != - ]]; then say ""; hw_kit decision show "$slug" "$d" 2>/dev/null | hw_clean; fi
     say ""
   done < <(st -r '.tasks[] | select(.status == "parked") | [.slug, .id, (.goal | gsub("\t"; " ")), .parked.kind, (.parked.d // "-"), (.parked.waiting // "-"), (if .parked.command then 1 else "-" end), (.parked.log // "-"), (.parked.branch // "-"), (.parked.repo // "-")] | @tsv')
+  local judged
+  judged=$(st -r "$HW_JUDGE_JQ jneeds" | hw_clean) || judged="Couldn't read the judge list, so what the judge refused isn't shown."
+  [[ -z "$judged" ]] || { say "$judged"; say ""; }
   # Anything denied in the night that no parked task accounts for: the user sees it either way.
   local denied parked_cmds unaccounted
   parked_cmds=$(st -r '[.tasks[] | select(.parked.command) | .parked.command] | join("\n")')
@@ -78,7 +108,7 @@ hw_section_needs() {
     say "Nothing in this run waits on these, but they're yours: \`/decide <spec>\`."; say ""
     printf '%s' "$open" | hw_clean; say ""
   fi
-  (( n > 0 )) || [[ -n "$unaccounted$stuck$open" ]] || { say "Nothing is parked."; say ""; }
+  (( n > 0 )) || [[ -n "$judged$unaccounted$stuck$open" ]] || { say "Nothing is parked."; say ""; }
   hw_missing_reviews
 }
 # Specs that finished whole with no review file: they read as done everywhere else.
@@ -121,7 +151,8 @@ hw_denied_commands() {  # from the gate log and the stream's permission denials,
 hw_section_decided() {
   say "## Decided for you"; say ""
   if [[ "$(st '.decisions | length')" == 0 ]]; then say "Nothing was decided for you."; say ""; return; fi
-  st -r '.decisions[] | "### \(.slug) \(.d)\(if .task then " (\(.task))" else "" end): option \(.option)\n- **Why:** \(.why)\n- **To reverse it:** \(.reverse)\n- **What that costs:** \(.cost)\n"' | hw_clean
+  # try: a judge list that trips jq must not take the decisions with it; "Needs you" says it can't be read.
+  st -r "$HW_JUDGE_JQ"' . as $run | .decisions[] | . as $x | "### \(.slug) \(.d)\(if .task then " (\(.task))" else "" end): option \(.option)\n- **Why:** \(.why)\n- **To reverse it:** \(.reverse)\n- **What that costs:** \(.cost)\(try ($run | jagreed($x)) catch "")\n"' | hw_clean
   say "These are \`decided-by-hawthorne\`: go through them with \`/decide <spec>\`, or change one with \`kit-status decision add <spec> --file <brief> --supersedes D-<n>\`."; say ""
 }
 # The kit's morning-actions template, filled in, as steps (steps_from_template, lib/steps.sh, which kit-status handoff

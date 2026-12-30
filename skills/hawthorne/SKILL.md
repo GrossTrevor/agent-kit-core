@@ -221,6 +221,9 @@ decision brief (CORE-RULES.md format) to `.agent/tmp/`, naming a recommended opt
   checks the brief and the entry in the log. The brief's `Confidence:` line is required, and exactly `high` or `medium`. The
   `Option:` line holds only the letter. Write the deferral as `(C. defer — …)`: the script knows it only by parentheses or text
   starting "defer", so `C. Wait` and `C. Leave it open` are not read as the deferral (a known limit).
+  **Exit 4 means ask the judge first:** nothing is decided yet. Run the line it printed as the whole command, with the Bash
+  tool's timeout at 600000 ms, then run the same `hawthorne decide` again. Exit 3 then means that the judge refused, or gave
+  no answer: park. Never write the answer file yourself, and never ask twice.
 - **Otherwise park it:** `hawthorne task <spec> <task> park --kind question --brief-file <brief>`, then `hawthorne next`.
 
 A blocked command: Write the blocked command, as it was, to a file, because the guard scans command lines, then
