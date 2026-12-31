@@ -13,6 +13,9 @@ only refuse overnight decisions (`core-0-10-0-judge`), heads-up to a live run (`
 triage (`core-0-10-0-ideas`), the change spec type and the hook guard (`core-0-10-0-change`), and the release
 (`release-0-10-0`). The two changes to what agents read are kept only if the harness shows they hold up (D-3 A for the diet, D-6 A for the briefs).
 
+Day work beside the nights: a faster test suite that is safe beside other jobs (`core-suite-speed`, its D-1 A, added at the 2026-12-30 check-in).
+It isn't a stage. S10 waits for it, and if it isn't merged by then it moves to 0.10.1.
+
 One stage a night from Saturday 2026-12-26 (S1) to Monday 2027-01-04 (S10), so 0.10.0 lands 2027-01-05 at the earliest.
 The target is 2027-01-08, the fourteenth day.
 
@@ -20,6 +23,7 @@ The target is 2027-01-08, the fourteenth day.
 - `tests/run.sh` passes on main with every stage merged, and shellcheck ran (no "NOT RUN" line).
 - `tests/test-clean.sh` passes: nothing kit-specific or personal in the tracked files.
 - `kit-status <slug> --line` shows every task done for each of the ten specs named in Goal, and `kit-status --check` reports no mismatch for any of them.
+- `core-suite-speed` is merged on main before S10 starts, with its tasks done and its `release-notes.md`; or a check-in before S10 moved it to 0.10.1.
 - Three sweep results are recorded (baseline, after S2, after S4), and every change they fail under its rule (D-3 A for the diet, D-6 A for the briefs) was dropped before its stage merged.
 - Every new adapter key has a default, a row in `lib/adapter.sh`, ADAPTER.md and MIGRATION.md's "New adapter keys", a test case and a value in at least one mock kit; every new `AGENT_*` or `SKILL_*` key has its "Renamed commands" row.
 - With every new key at its default, both mock kits behave as on 0.9.1: every locked test passes unchanged, apart from locked edits the user made and the stage's spec names.
@@ -34,6 +38,7 @@ The target is 2027-01-08, the fourteenth day.
 - Every new key's default keeps 0.9.1's behaviour. Guards stay fail-closed and kits only add to what's forbidden (AGENTS.md).
 - Test-suite files stay locked: new cases go in new test files, and mocks take additions only. A locked-test, fixture or render-sum edit is the user's, made at the check-in before its stage, as the stage's spec names it.
 - No night task edits an `agents/*.md` or `skills/*/SKILL.md` source that is pinned in `tests/fixtures/render-0.4.0.sha256`: the spec quotes the text, and the user applies it with its sums at the check-in before the stage.
+- `core-suite-speed` is built by day on its own branch, never while a stage, a prep or another test run is going. No night task touches it, and S10 only takes in its release notes.
 - No night starts an eval sweep or any other Claude session. The user starts sweeps by day. Eval tasks are synthetic, and results committed to the repo hold numbers and task names only.
 - No `## Unreleased` heading in CHANGELOG.md: each spec keeps its lines in its own `release-notes.md`, and S10 writes them in.
 - Out of scope unless a check-in re-plans it: IA-11.2 and B-272 (0.11.0); B-55, B-56, B-105 and B-124 (no target, D-4 A); every other backlog entry not named here.
@@ -147,7 +152,8 @@ The target is 2027-01-08, the fourteenth day.
   - core-0-10-0-change has `release-notes.md`, and a review with the Codex second opinion; every confirmed finding is fixed with a test or listed to file in the backlog, and the guard's fix round has its own review before the merge
 
 ### S10: Release 0.10.0
-<!-- release-check runs once by day on this stage's base before the night. -->
+<!-- release-check runs once by day on this stage's base before the night. S10's prep waits until core-suite-speed is merged
+     on main, or the check-in moves it to 0.10.1. -->
 - Covers: release-0-10-0
 - Depends on: S1, S2, S3, S4, S5, S6, S7, S8, S9
 - Exit criteria:
@@ -166,6 +172,7 @@ The target is 2027-01-08, the fourteenth day.
 | A sweep reads the user's own installed rules as well as the text under test | medium | high | The harness checks its isolation before any sweep and refuses when it fails |
 | Specs aren't written and approved the day before their night | medium | medium | A stage without one doesn't start, and the campaign moves a night |
 | Holiday mornings without a check-in (2026-12-31, 2027-01-01) | medium | medium | No check-in means no stage that night; the spare days cover three |
+| `core-suite-speed` isn't ready by S10, since stages also run in the daytime and its timings need the machine to itself | high | low | It moves to 0.10.1 at S10's check-in, and S10 doesn't slip for it |
 | B-76 repeats 0.9.1's long run of guard reviews | medium | medium | After two fix rounds, a spelling main also lets through is documented and filed, not fixed; a loosening still blocks |
 
 ## Rollback
@@ -192,3 +199,4 @@ reverted alone, as each is its own commit (S2, S4). A kit that synced 0.10.0 goe
 - core-0-10-0 D-4 (decided, A): B-230, B-76, B-126, B-179, B-202, B-273, B-91 and B-269 join; B-272 goes to 0.11.0; B-55, B-56, B-105 and B-124 lose their target.
 - core-0-10-0 D-5 (decided, A): 14 days, 10 hours a night, no dollar caps, a check-in every morning; target 2027-01-08.
 - core-0-10-0 D-6 (decided, A; supersedes D-3 for S4): the briefs are kept if passes fall by no more than 2 of 30, no task goes from 3 passes to 1 or none, and median cost per task rises by no more than 5% over base-0.9.1-c.
+- core-suite-speed D-1 (decided, A): it ships in 0.10.0 as day work merged before S10, or else in 0.10.1.
