@@ -3348,7 +3348,7 @@ The rule for "this task is ready" (pending, its dependencies done, not held) is 
 
 ### B-392: A hang-up can leave kit-status's own lock behind
 - **Kind:** follow-up · **Size:** ? · **Target:** none
-- **Status:** open · **Filed:** 2026-12-30
+- **Status:** done core-0-10-0-ideas · **Filed:** 2026-12-30
 - **Source:** core-0-10-0 S7 night, review r2
 - **Revisit when:** none
 
@@ -3430,3 +3430,38 @@ In lib/redact.sh, `redact_ids` turns a failed read of IDENTIFIER_PATTERNS into a
 - **Revisit when:** none
 
 tests/test-kit-info-skill-names.sh and tests/test-kit-info-skill-names-exact.sh compare the output of `kit-info health` between runs. Its disk line turns from PASS to WARN under 2048 MB free, so the two fail when the suite itself crosses that line in /tmp. This failed S8's preflight twice on 2026-12-30, with main unchanged. Leave the disk line out of the comparison, or stub `df`. Both tests are locked, so it is the user's edit.
+
+### B-402: Plan checks refuse, not only note, when what they find is blocking
+- **Kind:** idea · **Size:** M · **Target:** none
+- **Status:** open · **Filed:** 2026-12-31
+- **Source:** core-0-10-0-change D-1, the user's answer
+- **Revisit when:** none
+
+The user's idea, given with the answer to D-1 of core-0-10-0-change (2026-12-31): harden the plan checks across the board, so that a note refuses when what it found would block the work.
+
+Today `kit-status --check` and `hawthorne questions` only print notes, and exit as before, for:
+- a task that owns a locked test the plan doesn't pin (`pp_unflagged`);
+- a task that owns a file whose sum a locked file holds, unpinned (`pp_unflagged_sources`, core-0-10-0-briefs R13);
+- from core-0-10-0-change on, a change spec's plan that doesn't follow its shape (R4).
+
+To settle in a spec: which notes count as blocking (an unpinned locked test parks its task in a run, so it does), where the refusal goes (`kit-status set <slug> phase planned`, `hawthorne init` or `hawthorne approve`), and the way past it when the note is wrong.
+
+### B-403: Open only a spec's pinned tests in attended work
+- **Kind:** idea · **Size:** M · **Target:** none
+- **Status:** open · **Filed:** 2026-12-31
+- **Source:** core-0-10-0-change, a default of the spec
+- **Revisit when:** none
+
+Outside a run, the only way to edit a locked test is the user's `.agent/allow-test-edits`, which opens every test at once. In a run, the test guard opens only the files in plan.md's `## Pinned locked edits`, from the approved copy.
+
+An attended spec could open only its pinned files too (INBOX.md, section 5). That loosens a guard, so it needs a way for the user to approve the list that an agent can't write itself, as `hawthorne approve` is for a run. Left out of core-0-10-0-change.
+
+### B-404: The hook guard misses the kit's own hook beside a team's hooks path
+- **Kind:** follow-up · **Size:** S · **Target:** none
+- **Status:** open · **Filed:** 2026-12-31
+- **Source:** core-0-10-0-change plan.md, item 7
+- **Revisit when:** none
+
+With `ENABLE_PRECOMMIT=gitdir` and a team's own hooks path, `kit-enable` puts the kit's checks in the git directory's `hooks/<KIT_NAME>-pre-commit`, which the team's active hook calls. That file is neither in the active hooks directory nor `.githooks/pre-commit`, so the guard rules of core-0-10-0-change (R15, R17) don't cover it: an agent can edit or delete the secret scan there without a prompt.
+
+Found by S9's planner on 2026-12-31. Fix: `lib/kit-hookfile.sh` also answers yes for that path. A guard change: +1 review.
