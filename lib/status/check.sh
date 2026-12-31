@@ -4,6 +4,9 @@
 # MISMATCH = the status claims something reality contradicts (exit 1). note = worth knowing, not wrong.
 
 MISMATCHES=0; NOTES=0; CHECK_SLUG=""; CHECK_SHIP=""; CHECK_BRANCH=""
+# A library that doesn't load must cost only its own notes.
+# shellcheck source-path=SCRIPTDIR source=../plan-change.sh
+. "$(dirname "${BASH_SOURCE[0]}")/../plan-change.sh" 2>/dev/null || :
 mismatch() { printf 'MISMATCH  %s: %s\n' "$CHECK_SLUG" "$*"; MISMATCHES=$((MISMATCHES + 1)); }
 cnote() { printf 'note      %s: %s\n' "$CHECK_SLUG" "$*"; NOTES=$((NOTES + 1)); }
 now_epoch() { jq -n --arg n "$(now_ts)" '$n | fromdateiso8601'; }
@@ -243,9 +246,20 @@ check_verify() {  # how stale is the last passing verify in this checkout? Only 
   [[ -n "$fp" && "$fp" == "$(cat "$stamp")" ]] || { age=$(( ( $(now_epoch) - $(epoch_of "$stamp") ) / 86400 )); mismatch "phase is $(jq -r .phase "$v"), but source changed since the last passing $vc ($age days ago). Run: $vc $(ka_get VERIFY_FULL_MODE)"; }
   return 0
 }
+check_change() {  # notes only, and no git: it runs in every mode
+  local slug=$1 rows l
+  if ! declare -F pc_spec >/dev/null; then cnote "the change check didn't run: lib/plan-change.sh doesn't load"; return 0; fi
+  if rows=$(pc_spec spec_cat "$slug" "$MAIN/$SPECS_DIR/$slug"); then
+    while IFS= read -r l; do
+      [[ -z "$l" ]] || cnote "$l"
+    done <<<"$rows" && return 0
+  fi
+  cnote "the change check didn't run: the spec's plan or its list of tests can't be read"
+}
 check_one() {
   local slug=$1 v="$CTX/check-$1.json"
   CHECK_SLUG=$slug
+  check_change "$slug"
   CHECK_SHIP=$(ship_of "$slug"); CHECK_BRANCH=""
   [[ "$CHECK_SHIP" == "$PREFIX$slug" ]] || CHECK_BRANCH=$CHECK_SHIP
   if ! jq -e 'select(.schema == 1)' "$(status_file "$slug")" >/dev/null 2>&1; then
