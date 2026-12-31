@@ -6,6 +6,9 @@
 # By this file's own path: tests load run.sh alone, without CORE_HOME.
 # shellcheck source-path=SCRIPTDIR source=headsup.sh
 . "$(dirname "${BASH_SOURCE[0]}")/headsup.sh"
+# A library that doesn't load must not stop `next` or `task`: only its notes say so.
+# shellcheck source-path=SCRIPTDIR source=../plan-change.sh
+. "$(dirname "${BASH_SOURCE[0]}")/../plan-change.sh" 2>/dev/null || :
 
 die() { printf 'hawthorne: %s\n' "$*" >&2; exit 2; }
 say() { printf '%s\n' "$*"; }
@@ -196,6 +199,9 @@ hw_spec_cat() {  # hw_spec_cat <slug> <file> [<ship>]: the live copy, wherever i
   elif [[ "$src" == "the working tree" ]]; then cat "$MAIN/$rel"
   else git -C "$MAIN" show "$src:$rel"; fi
 }
+hw_spec_found() {  # hw_spec_cat, but failing for a file that is nowhere, as spec_cat does
+  local src; src=$(hw_spec_src "$1" "$2") && [[ -n "$src" ]] && hw_spec_cat "$1" "$2"
+}
 # Under SPECS_TRACKED=no: the repos (and a workspace's root) where git would see SPECS_DIR, one a line. Nothing under yes.
 hw_specs_unignored() {
   local r list
@@ -355,6 +361,11 @@ cmd_questions() {
         | "\(.id) — " + (if ((.waiting // []) | length) > 0 then "waiting on \(.waiting | join(", "))" else (.reason // "blocked") end)' <<<"$j") || txt=""
       [[ -z "$txt" ]] || section "$slug: tasks already blocked" "$txt"
     fi
+    # Outside the status block: a spec is asked about before anything tracks it.
+    if ! declare -F pc_spec >/dev/null; then section "$slug: the change check didn't run" "lib/plan-change.sh doesn't load."
+    elif txt=$(pc_spec hw_spec_found "$slug" "$MAIN/$SPECS/$slug"); then
+      [[ -z "$txt" ]] || section "$slug: the change spec's plan leaves its shape" "$txt"
+    else section "$slug: the change check didn't run" "The spec's plan or its list of tests can't be read."; fi
     # R18. A source that is the working tree or nothing has no last commit to compare with, and a workspace's specs
     # aren't in git. +1 s keeps a test added in plan.md's own commit out of the list.
     txt=""; src=$(hw_spec_src "$slug" plan.md)
