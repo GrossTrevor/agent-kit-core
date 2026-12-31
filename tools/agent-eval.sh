@@ -52,7 +52,7 @@ cmd_list() {
 }
 
 cmd_size() {
-  local ref=HEAD sha s f name b total=0 files rows=""
+  local ref=HEAD sha s f name b total=0 files rows="" hidden
   while (( $# )); do
     case "$1" in
       --core) (( $# >= 2 )) || die 2 "--core needs a git ref"; ref=$2; shift 2 ;;
@@ -71,6 +71,12 @@ cmd_size() {
       awk '/^---$/ { if (++d == 2) exit } /^description:/' "$f" > "$s/line" || die 1 "can't read $name"
       f="$s/line"
       [[ -s "$f" ]] || die 1 "$name has no description at $ref"
+      if [[ "$name" == skills/* ]]; then
+        # Only the user can start such a skill, so no session loads its description. A line that only resembles the
+        # closing fence may end the frontmatter for another reader, so then the skill counts.
+        hidden=$(awk 'NR == 1 { if ($0 != "---") exit; next } /^---/ { if (h && $0 == "---") print h; exit } $0 == "disable-model-invocation: true" { h = 1 }' "$s/text/$name") || die 1 "can't read $name"
+        [[ -z "$hidden" ]] || continue
+      fi
     fi
     b=$(wc -c < "$f") || die 1 "can't read $name"
     total=$((total + b))
