@@ -3369,3 +3369,64 @@ Two old edges of the run file's lock, both on main too, seen in review r2 of cor
 - **Revisit when:** none
 
 `kit-status backlog add` takes a title only as `--title "<text>"`, on the command line. `/ideate` (core-0-10-0-ideas) files titles that an agent wrote after reading the repo, so quotes, backticks or a command name in one reach the shell and the shell guard. A `--title-file <f>`, like `--text-file`, would keep them off it; the skill text would then change too, which moves its locked render sum.
+
+### B-395: backlog add accepts a text with a NUL byte
+- **Kind:** follow-up · **Size:** S · **Target:** none
+- **Status:** open · **Filed:** 2026-12-31
+- **Source:** core-0-10-0 S8 night, review r1
+- **Revisit when:** none
+
+`kit-status backlog add` accepts a text holding a NUL byte, as on 0.9.1. On a kit-issue, redaction's `$( )` drops the NUL, so a line written as two marks, a NUL and a third mark becomes a heading and adds a second entry. A text that ends in a NUL gets no closing newline. `note` refuses such a text since review r1 (F1). Repro: part 3 of nul.sh in the r1 repros. `add_as_before` in tests/test-backlog-note-review1-0-10-0.sh holds today's behaviour of `add`, so the fix needs the user's edit of that locked test.
+
+### B-396: Write backlog.md through a temporary file and a rename
+- **Kind:** follow-up · **Size:** S · **Target:** none
+- **Status:** open · **Filed:** 2026-12-31
+- **Source:** core-0-10-0 S8 night, review r1
+- **Revisit when:** none
+
+`add`, `set` and `note` copy the new text over backlog.md with `cp`. A kill in the middle of the copy, or a full disk, can leave part of the file. Write a temporary file beside it and rename it, as `store_write` does for a status file. Found by Codex in review r1 and dropped there, because design.md accepts it as today's behaviour.
+
+### B-397: backlog note should refuse an entry whose kind line can't be read
+- **Kind:** follow-up · **Size:** S · **Target:** none
+- **Status:** open · **Filed:** 2026-12-31
+- **Source:** core-0-10-0 S8 night, review r1
+- **Revisit when:** none
+
+An entry whose kind line was edited by hand out of its form reads as having no kind, so a note on a damaged kit-issue isn't redacted. `kit-status --check` reports the entry and `export` still scrubs it. `note` could refuse it, as `set` refuses a line that isn't in its form. Seen in review r1 (odd.sh).
+
+### B-398: backlog add and note take an empty --text-file beside --text, and an unchecked test clock
+- **Kind:** follow-up · **Size:** S · **Target:** none
+- **Status:** open · **Filed:** 2026-12-31
+- **Source:** core-0-10-0 S8 night, review r2
+- **Revisit when:** none
+
+Two loose inputs that `add` and `note` share, from review r2 of core-0-10-0-ideas:
+- `--text-file ''` beside `--text` is accepted, so an unset variable in a script goes unnoticed.
+- `today` in lib/status/store.sh takes `KIT_STATUS_NOW` unchecked, while `now_ts` checks its form. It is the tests' clock only.
+
+### B-399: Two wordings in the ideate and triage skills
+- **Kind:** follow-up · **Size:** S · **Target:** none
+- **Status:** open · **Filed:** 2026-12-31
+- **Source:** core-0-10-0 S8 night, T3 and review r1
+- **Revisit when:** none
+
+Two wordings in the new skills. Both are the user's edits, and each moves the skill's two render sums:
+- skills/triage/SKILL.md, section 5, the drop step: "write the user's reason to a file" names no path. R10 of core-0-10-0-ideas allows only `.agent/tmp/`, so name one, such as `.agent/tmp/triage-B-<n>-reason.md`.
+- skills/ideate/SKILL.md, section 6: it says that backlog.md changed, which isn't so when the user picked nothing. Say it only when something was filed.
+tests/test-ideas-skills-0-10-0.sh reads both texts, so run it on the edit.
+
+### B-400: redact_ids goes on without the kit's patterns when the config can't be read
+- **Kind:** follow-up · **Size:** S · **Target:** none
+- **Status:** open · **Filed:** 2026-12-31
+- **Source:** core-0-10-0 S8 night, T2
+- **Revisit when:** none
+
+In lib/redact.sh, `redact_ids` turns a failed read of IDENTIFIER_PATTERNS into an empty value, which means "no patterns". A kit-issue, or a note on one, is then written with the built-in rules only and no word about it. A guard rule says that a failed read is a refusal, never an empty list. Found by reading the code in S8, not reproduced.
+
+### B-401: Two kit-info skill-name tests fail when free space crosses 2 GB
+- **Kind:** follow-up · **Size:** S · **Target:** none
+- **Status:** open · **Filed:** 2026-12-31
+- **Source:** core-0-10-0 S8 check-in, 2026-12-30
+- **Revisit when:** none
+
+tests/test-kit-info-skill-names.sh and tests/test-kit-info-skill-names-exact.sh compare the output of `kit-info health` between runs. Its disk line turns from PASS to WARN under 2048 MB free, so the two fail when the suite itself crosses that line in /tmp. This failed S8's preflight twice on 2026-12-30, with main unchanged. Leave the disk line out of the comparison, or stub `df`. Both tests are locked, so it is the user's edit.

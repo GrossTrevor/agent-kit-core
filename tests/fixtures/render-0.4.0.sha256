@@ -29,6 +29,7 @@
 # core-0-9-0-fixes (B-137, D-1 A) changed the default SECOND_OPINION_ASK_CMD and the web mock's value with it, so the reviewer, decide and formal-model sums are updated on both mocks (the user's).
 # core-0-10-0-context: shorter descriptions in the decide, hawthorne, moab, onboard and status skills, so those ten sums are updated (the user's, D-2 A).
 # core-0-10-0-briefs added the checked agent briefs to the ship skill (IB-13), so those two sums are updated (the user's, D-2 A).
+# core-0-10-0-ideas added the ideate and triage skills (IB-11, B-52), so their four sums are new (the user's).
 d250753bbe1390a6a5fcf5ed3b004d8b22cbd4d4391d52c028591e14a8d5dd40  web/agents/implementer.md
 8d79fa89feb154d53c12336d77527df02df9bd5e7c3de4a4841902e04b6b7912  web/agents/planner.md
 4465f8c369faa9d3cf3a164fd35321bfa1ce48db61399f9d649b7ab5198b389f  web/agents/reviewer.md
@@ -37,11 +38,13 @@ fcdce663282a9c18b00bbd683371700b2ecd6ac0a068533cfe028ecc1dc0e072  web/agents/ver
 6accfd4e5c9ad12afc6108026cdd14bc45d11de4fe309b24a653babc3e4f6f57  web/skills/decide/SKILL.md
 3005d99fb80b188c7486b3fd888b2b2f0fc45d28c3fce25f5e58270e17f48c66  web/skills/formal-model/SKILL.md
 dae5ae369faeb736cc16c01bce8fdf5ff7e15e5d5121871faca481a74cd28063  web/skills/hawthorne/SKILL.md
+49bcc14b1ff8c8546da42702dab79d9c774555f37452e53752cb9cf9f5a93207  web/skills/ideate/SKILL.md
 3bc135238cb38e837f0cdfa92bc172c1560a225cd444c82e971b8ee11eb7193f  web/skills/moab/SKILL.md
 4151dc13d97d7c96835bd891c0cf3dcb6f90b2c9c184c9d272f21a9284e89631  web/skills/onboard/SKILL.md
 466854eccc2b3d97c4425f1506fd2839e89976ba281da3b0122f62bfb4a979cf  web/skills/ship/SKILL.md
 3866f99bccf527649e29f8fd892832494320f74a4c730c64b49a98b9aca26e03  web/skills/spec/SKILL.md
 0d3df330b0c387433e0615d898eeba7b35f69e21911ab06b89d6c5ec38d4742a  web/skills/status/SKILL.md
+61cb18ee81fd05edd74473be97a6a7ab7a0056a0362ebe501b5b2adaaf9ab2d8  web/skills/triage/SKILL.md
 dde9b090e08da23c4556694e864566000c7a6fdf2c863359632602cc12fcc306  web/skills/verify/SKILL.md
 d951b6a70fc7c218ae93d98917d0e6e82f1dbf1f984071ea41ea61883fd6eab8  workspace/agents/implementer.md
 fde0c4ee0a2eccf0511c2923dfb9bc0c1b515061604a3a32883fb7024fa2e00b  workspace/agents/planner.md
@@ -51,9 +54,11 @@ e3e0b1a1704d3539f8e899526ae86fbf8fb94719011573bfbcc6854ae6df602f  workspace/agen
 40225e03b0b50f54382fc4f6b4c84ebb4102948c9f9a52c0e0c01953e325988c  workspace/skills/decide/SKILL.md
 d066061c53fd11859fa7f64f295202b66c06eafb611dff4a069310ee5868f070  workspace/skills/formal-model/SKILL.md
 55d9a947544ad79c4b363a48d1d01fb6f1be9868f01defc52406226ad1f03534  workspace/skills/hawthorne/SKILL.md
+da605828105f435ebbf9531deaf3f6c5e5960edc5abb81ae7a2acca9996de7f0  workspace/skills/ideate/SKILL.md
 c8bb2d8254dcd096d732eaf72892ca5f77ee66e80e78d7f65de92a34c57d9d70  workspace/skills/moab/SKILL.md
 db06515f5ea92100ab42b3a7aec7cf526349cf0047f5f8edb3d41a3a0944f2ef  workspace/skills/onboard/SKILL.md
 c518255d4ff4eea049e1e53837afc3a351bffbae75ede0a8b26246ce51c8ed83  workspace/skills/ship/SKILL.md
 723c1b681dd6e5842407168b326213ce93ad6d84a4aa2c39388f2bea4bc91eb3  workspace/skills/spec/SKILL.md
 de9bf0d1e725d36455c7e4e0eca3795262a1f40ce2705ddcff7aab4163121bef  workspace/skills/status/SKILL.md
+1dfbac0552ccf91b7e76468be9825488dac39458cea5af63a9be9136fc37e6f5  workspace/skills/triage/SKILL.md
 58d4915e263cb59dd0a550b9c8b097d3935ecf00447f73759424e41a1bac6a53  workspace/skills/verify/SKILL.md

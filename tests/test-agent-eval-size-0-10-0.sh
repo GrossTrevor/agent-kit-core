@@ -99,6 +99,8 @@ for f in "$src"/rules/*.md; do
   eq "size: ${f#"$src/"}" "$(row "${f#"$src/"}")" "$(want "$b")"
 done
 for f in "$src"/agents/*.md "$src"/skills/*/SKILL.md; do
+  # A skill only the user can start isn't loaded (core-0-10-0-ideas R16, the user's edit).
+  [[ "$f" == */skills/* ]] && sed -n '2,/^---$/p' "$f" | grep -qx 'disable-model-invocation: true' && continue
   b=$(kinfo "$f" | awk '/^---$/ { if (++d == 2) exit } /^description:/' | wc -c); total=$((total + b)); n=$((n + 1))
   if (( b > 13 )); then ok; else out="$f"; bad "the test found a description line"; fi
   out=$size_out; eq "size: ${f#"$src/"}" "$(row "${f#"$src/"}")" "$(want "$b")"
