@@ -3297,3 +3297,67 @@ An indented bold line under an option, such as `**Cost:** ten minutes`, ends the
 - **Revisit when:** none
 
 During the S6 night (2026-12-29) the installed run guard refused an agent's Bash call that ran `kit-info health` with its own `--no-verify` option in a loop, as "skipping git hooks". By the agent's account the line held no git command. Which part tripped the pattern wasn't isolated. The test files run the same command from inside a script, which passes.
+
+### B-386: A hang-up while the user sends a heads-up leaves the run's lock behind
+- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-30
+- **Source:** core-0-10-0 S7 night, review r2 G1
+- **Revisit when:** none
+
+Review r2 of core-0-10-0-headsup, G1, medium. A HUP to the process group (a closed terminal, a dropped ssh) while `hawthorne headsup` replaces the run file leaves `.agent/hawthorne/.lock` behind (`lib/hawthorne/headsup.sh`, the `$( )` around `st_update`). HUP at a random moment left it in 10 of 120 sends and 12 of 120 releases. Later writes to the run then refuse until the file is removed. `task start` and the `shown_at` write let go. Fix, tried by the reviewer: `trap "exit 129" HUP;` after `trap hw_unlock EXIT;` in that subshell, with a test that sends HUP. Repros: `.agent/review/ship/repro-s7-r2/lock-hup-stub.sh`, `lock-hup.sh`, `hup-fixes.sh`.
+
+### B-387: A hold released just as next records all-parked is lost
+- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-30
+- **Source:** core-0-10-0 S7 night, review r2 G2
+- **Revisit when:** none
+
+Review r2 of core-0-10-0-headsup, G2, low. `hawthorne next` reads the run, works out `all-parked`, and records that stop in a second step (`cmd_next`, `lib/hawthorne/run.sh`). A hold released between the two is lost for the night. The window is normally milliseconds. Fix: look again for ready work in the locked update that sets the stop reason. Repro: `.agent/review/ship/repro-s7-r2/codex-exec.sh`, part 2.
+
+### B-388: hawthorne next exits 0 when it can't write its answer
+- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-30
+- **Source:** core-0-10-0 S7 night, review r2 G3
+- **Revisit when:** none
+
+Review r2 of core-0-10-0-headsup, G3, low. When `hawthorne next` can't write its answer to stdout (a full disk), it exits 0, where 0.9.1 exits 1, with no heads-up sent too. It also records the heads-ups as shown. Fix: `printf '%s\n' "$out" || return 1` at the end of `cmd_next` (`lib/hawthorne/run.sh`). Repro: `.agent/review/ship/repro-s7-r2/codex-exec.sh`, part 4.
+
+### B-389: kit-status keeps a failed task in progress when no retry follows
+- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-30
+- **Source:** core-0-10-0 S7 night, review r1 F3
+- **Revisit when:** none
+
+Review r1 of core-0-10-0-headsup, F3, low. `hawthorne task ... fail` puts a task back to pending in the run file, but `kit-status` keeps it as in progress. It shows when no retry follows: the task is held by a heads-up (R16 says pending in both), or, by reading, the run ends between the failure and its retry. `kit-status set ... task` has no action that puts a started task back to pending, so it needs one. Repro: `.agent/review/ship/repro-s7-r1/release-during-wrapup.sh`, part 2.
+
+### B-390: The message after a hold names the wrap-up too early when another spec goes first
+- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-30
+- **Source:** core-0-10-0 S7 night, review r1
+- **Revisit when:** none
+
+After `hawthorne headsup --hold`, the command says that the held spec's finished work is wrapped up at the lead's next step, and that the hold can't be released after that. When another spec comes first in the run, the wrap-up is later, and the hold can be released until that spec's turn. The message is too early, never too late. From review r1 of core-0-10-0-headsup (`hw_hu_after_hold`, `lib/hawthorne/headsup.sh`).
+
+### B-391: The rule for a ready task is written out four times
+- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-30
+- **Source:** core-0-10-0 S7 night, reviews r1 and r2
+- **Revisit when:** none
+
+The rule for "this task is ready" (pending, its dependencies done, not held) is written out four times in jq: `cmd_next` and `cmd_spec` in `lib/hawthorne/run.sh`, `hw_record_session` in `lib/hawthorne/session.sh`, and `hw_hu_after_hold` in `lib/hawthorne/headsup.sh`. A change to one can miss the others. One definition in `HW_HOLD_JQ` would serve all four. From reviews r1 and r2 of core-0-10-0-headsup, as advice.
+
+### B-392: A hang-up can leave kit-status's own lock behind
+- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-30
+- **Source:** core-0-10-0 S7 night, review r2
+- **Revisit when:** none
+
+`kit-status` leaves its own `.agent/status/.lock` behind when its process group is hung up at the wrong moment: once in about 100 HUPs on main, in review r2 of core-0-10-0-headsup. Later writes then wait 10 s and warn. Repro: `.agent/review/ship/repro-s7-r2/slow-after.sh`.
+
+### B-393: Two old edges of the run file's lock: a command killed alone, and a full disk
+- **Kind:** limit · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-30
+- **Source:** core-0-10-0 S7 night, review r2
+- **Revisit when:** none
+
+Two old edges of the run file's lock, both on main too, seen in review r2 of core-0-10-0-headsup. A command killed alone during the `mv` in `st_update` lets go of the lock while the `mv` still runs, so it can overwrite another command's write (repro: `.agent/review/ship/repro-s7-r2/parent-alone-mv.sh`). And a lock file whose pid can't be written, on a full disk, stays behind: by reading `kc_lock_try` only, not tried.

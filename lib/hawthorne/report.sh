@@ -15,8 +15,8 @@ HW_NOTES_JQ='[.specs[] | select(.slug == $s) | (.notes // {}) | if type == "obje
 # The judge list (hw_judge_gate) is in a file the lead can write: only a value of a shape the script writes prints bare,
 # anything else goes in a code span as one line of text. A record that can't be matched to one decision is said to be so.
 HW_JUDGE_JQ='
-def jspan: "`" + (tostring | gsub("[\u0000-\u001f\u007f-\u009f\u061c\u200e\u200f\u2028-\u202e\u2066-\u2069]"; " ")
-  | gsub("`"; "\u0027") | .[:300]) + "`";
+def jplain: tostring | gsub("[\u0000-\u001f\u007f-\u009f\u061c\u200e\u200f\u2028-\u202e\u2066-\u2069]"; " ");
+def jspan: "`" + (jplain | gsub("`"; "\u0027") | .[:300]) + "`";
 def jval($re): if type == "string" and test("\\A(" + $re + ")\\z") then . else jspan end;
 def jslug: jval("[a-z0-9][a-z0-9._-]*");
 def jd: jval("D-[0-9]+");
@@ -51,6 +51,86 @@ hw_blocks_of() {  # hw_blocks_of <slug> <id>: everything in this run that can't 
         | if ($new | length) == 0 then $ids else down($ids + $new) end;
       (down([$i]) - [$i]) | if length == 0 then "nothing else in this run" else join(", ") end'
 }
+# none: no heads-up was ever sent. ok: the list can be read. bad: anything else, a jq or a headsup.sh that failed
+# included, and never taken for none. Here and in plain jq first, because this file is also loaded alone.
+hw_hu_state() {
+  local rc=0
+  st -e 'has("headsups")' >/dev/null 2>&1 || rc=$?
+  case "$rc" in
+    1) echo none ;;
+    0) if [[ -n "${HW_HOLD_JQ:-}" ]] && st -e "$HW_HOLD_JQ"'hw_hu_ok' >/dev/null 2>&1; then echo ok; else echo bad; fi ;;
+    *) echo bad ;;
+  esac
+}
+hw_hu_lines() {  # hw_hu_lines all|holds: for status and resume, the heads-ups in force, or only those with a hold
+  local state lines
+  state=$(hw_hu_state)
+  [[ "$state" != none ]] || return 0
+  if [[ "$state" == ok ]] && lines=$(st -r --arg only "$1" "$HW_JUDGE_JQ$HW_HOLD_JQ"'
+      hw_inforce[] | select($only == "all" or .hold != null)
+      | "heads-up \(.id | jplain)"
+        + (if .hold == null then "" elif .hold.task == null then " (holds every pending task of \(.hold.slug | jplain))"
+           else " (holds \("\(.hold.slug)/\(.hold.task)" | jplain))" end)
+        + ": \(.text | jplain)"'); then
+    [[ -z "$lines" ]] || say "$lines"
+    return 0
+  fi
+  say "heads-ups: the run file's list can't be read, so every pending task counts as held."
+}
+hw_section_headsups() {
+  local state body=""
+  state=$(hw_hu_state)
+  [[ "$state" != none ]] || return 0
+  # The times aren't part of what makes a list sound, so one of another type is printed as text, not trusted
+  if [[ "$state" == ok ]]; then
+    body=$(st -r "$HW_JUDGE_JQ"'
+      def jt: jval("[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z");
+      .headsups[]
+      | "- **\(.id | jval("H-[0-9]+")):** \(.text | jspan)",
+        (if .hold == null then empty
+         elif .hold.task == null then "  - Holds every pending task of \(.hold.slug | jspan)"
+         else "  - Holds \("\(.hold.slug)/\(.hold.task)" | jspan)" end),
+        "  - Sent \(.at | jt)"
+          + (if .shown_at then ", first shown \(.shown_at | jt)" else "" end)
+          + (if .released_at then ", released \(.released_at | jt)" else "" end)
+          + (if .shown_at then "" else "; the lead never saw it" end)') || state=bad
+  fi
+  say "## Heads-ups"; say ""
+  if [[ "$state" == ok ]]; then say "$body"; else say "The run file's list of heads-ups can't be read."; fi
+  say ""
+}
+# R22: what stayed pending because of a hold, or because the list that would say so can't be read (R17)
+hw_needs_held() {  # hw_needs_held <state>: prints nothing when nothing is held
+  local state=$1 rows="" slug id goal holds all
+  [[ "$state" != none ]] || return 0
+  if [[ "$state" == ok ]]; then
+    rows=$(st -r "$HW_JUDGE_JQ$HW_HOLD_JQ"'
+      . as $r | .tasks[] | select(.status == "pending") | . as $t | [$r | hw_holds($t.slug; $t.id)[]] as $h
+      | select($h | length > 0)
+      | [($t.slug | jplain), ($t.id | jplain), ($t.goal | jplain),
+         ([$h[] | "- **Held by:** \(.id | jval("H-[0-9]+")), a hold on "
+            + (if .hold.task == null then "every pending task of \(.hold.slug | jspan)" else ("\(.hold.slug)/\(.hold.task)" | jspan) end)
+            + ": \(.text | jspan)"] | join("\u001e"))]
+      | join("\u001f")') || state=bad
+  fi
+  if [[ "$state" != ok ]]; then
+    say "### The heads-ups can't be read"
+    all=$(st -r "$HW_JUDGE_JQ"'[.tasks[] | select(.status == "pending") | "\(.slug) \(.id)" | jplain] | join(", ")') \
+      || all="(couldn't list them)"
+    say "The run file's list of heads-ups can't be read, so every pending task counts as held: ${all:-none is pending}." | hw_clean
+    say ""
+    return 0
+  fi
+  [[ -n "$rows" ]] || return 0
+  say "### Held by you"
+  say "A heads-up holds these, so the run left them pending."; say ""
+  while IFS=$'\x1f' read -r slug id goal holds; do
+    say "#### $slug $id: $goal" | hw_clean
+    say "${holds//$'\x1e'/$'\n'}"
+    say "- **Blocks:** $(hw_blocks_of "$slug" "$id")" | hw_clean
+    say ""
+  done <<<"$rows" || return 1
+}
 hw_section_needs() {
   local n=0 slug id goal kind d waiting cmd log wb wrepo wr wn wship
   say "## Needs you"; say ""
@@ -80,6 +160,9 @@ hw_section_needs() {
     if [[ "$d" != - ]]; then say ""; hw_kit decision show "$slug" "$d" 2>/dev/null | hw_clean; fi
     say ""
   done < <(st -r '.tasks[] | select(.status == "parked") | [.slug, .id, (.goal | gsub("\t"; " ")), .parked.kind, (.parked.d // "-"), (.parked.waiting // "-"), (if .parked.command then 1 else "-" end), (.parked.log // "-"), (.parked.branch // "-"), (.parked.repo // "-")] | @tsv')
+  local held
+  held=$(hw_needs_held "$(hw_hu_state)")
+  [[ -z "$held" ]] || { say "$held"; say ""; }
   local judged
   judged=$(st -r "$HW_JUDGE_JQ jneeds" | hw_clean) || judged="Couldn't read the judge list, so what the judge refused isn't shown."
   [[ -z "$judged" ]] || { say "$judged"; say ""; }
@@ -108,7 +191,7 @@ hw_section_needs() {
     say "Nothing in this run waits on these, but they're yours: \`/decide <spec>\`."; say ""
     printf '%s' "$open" | hw_clean; say ""
   fi
-  (( n > 0 )) || [[ -n "$judged$unaccounted$stuck$open" ]] || { say "Nothing is parked."; say ""; }
+  (( n > 0 )) || [[ -n "$held$judged$unaccounted$stuck$open" ]] || { say "Nothing is parked."; say ""; }
   hw_missing_reviews
 }
 # Specs that finished whole with no review file: they read as done everywhere else.
@@ -470,7 +553,12 @@ hw_section_evidence() {
   say ""
   local s; s=$(st -c '.safety // empty')
   if [[ -n "$s" ]]; then
-    say "- **Base branch \`$(st -r .base)\`:** $(if jq -e .base_moved <<<"$s" >/dev/null; then echo "MOVED during the run: check it"; else echo "unchanged"; fi)"
+    local expected=""
+    # Only ever adds to the line: the lead can edit the list, so MOVED and "check it" never depend on it (R23)
+    if [[ "$(hw_hu_state)" == ok ]]; then
+      expected=$(st -r '[.headsups[] | select(.expect_base_move == true) | .id | gsub("[^H0-9-]"; "")] | join(", ")') || expected=""
+    fi
+    say "- **Base branch \`$(st -r .base)\`:** $(if jq -e .base_moved <<<"$s" >/dev/null; then echo "MOVED during the run: check it${expected:+ ($expected expected a move)}"; else echo "unchanged"; fi)"
     say "- **Remote-tracking refs:** $(if jq -e .remote_refs_moved <<<"$s" >/dev/null; then echo "MOVED during the run: check what was pushed or fetched"; else echo "unchanged"; fi)"
     say "- **Pushes the gate approved:** $(jq -r .pushes_approved <<<"$s")"
     jq -r '.checkout[]? | "- **Checkout\(if .repo == "." then "" else " (\(.repo))" end):** " + (if .to then "back on `\(.to)`, from `\(.from)`" else "left on `\(.from)` (\(.kept)): commit or stash there, then `git switch` to the base" end)' <<<"$s" | hw_clean
@@ -547,6 +635,7 @@ hw_write_report() {
     for slug in $(st -r '.specs[].slug'); do hw_kit "$slug" --line 2>/dev/null | hw_clean; done
     say ""
     hw_section_needs
+    hw_section_headsups
     hw_section_decided
     hw_section_later
     hw_section_actions

@@ -3,6 +3,10 @@
 # hawthorne's state: the run file and what the lead asks and tells it. A script owns this rather than the lead's
 # memory, so retries and stop conditions hold through compaction, a crash or a confused model.
 
+# By this file's own path: tests load run.sh alone, without CORE_HOME.
+# shellcheck source-path=SCRIPTDIR source=headsup.sh
+. "$(dirname "${BASH_SOURCE[0]}")/headsup.sh"
+
 die() { printf 'hawthorne: %s\n' "$*" >&2; exit 2; }
 say() { printf '%s\n' "$*"; }
 # The 12 stop reasons (R24): a run's stop_reason is null or one of these. ADAPTER.md's Notifier section names them too.
@@ -138,6 +142,15 @@ hw_render() {
           + (if .outcome == "folded" then "\((.before // "")[0:7]) → \((.after // "")[0:7]), \(.fixups) fixups"
              else "fold refused: \((.reason // "no reason recorded") | clean)" end)),
        "")
+     else empty end),
+    # Without HW_HOLD_JQ, and with type checks: a damaged list, or a library that did not load, must not stop the page
+    (if has("headsups") and .headsups != [] then
+      ("## Heads-ups", "",
+       (if (.headsups | type) != "array" then "- The list can'"'"'t be read."
+        else (.headsups[] | if type != "object" then "- An entry can'"'"'t be read."
+          else "- \(.id | clean): \(.text | clean | gsub("\n"; " "))"
+            + (if (.hold | type) == "object" then " (holds \(.hold.slug | clean)\(if .hold.task then "/\(.hold.task | clean)" else "" end))" else "" end)
+            + (if .released_at then " (released)" else "" end) end) end), "")
      else empty end),
     "## Budget", "",
     "- Time: \(.budget_seconds) seconds, used \(.used_seconds | floor)",
@@ -585,14 +598,16 @@ cmd_next() {
   if [[ -n "$stopped" ]] && ! hw_stop_reason_ok "$stopped"; then stopped=other; clamped=1; fi
   left=$(hw_deadline)
   [[ -z "$stopped" && -n "$left" ]] && (( ${left%.*} <= 0 )) && stopped=budget
-  out=$(jq -c --arg stopped "$stopped" "$HW_CHECKPOINT_JQ"'
+  # No default for HW_HOLD_JQ: without the one definition of a held task, nothing is handed out
+  out=$(jq -c --arg stopped "$stopped" "$HW_CHECKPOINT_JQ$HW_HOLD_JQ"'
     . as $r
     | ((.base_sha // "") as $b | if $b == "" then null
          elif ($b | test(" ")) then [$b | split("\n")[] | select(. != "") | capture("^(?<r>.*) (?<s>[^ ]+)$") | {(.r): .s}] | add
          else $b end) as $base
     | ([.tasks[] | select(.status == "done") | "\(.slug)/\(.id)"]) as $done
     | def ready($slug): [$r.tasks[] | select(.slug == $slug)
-        | select(.status == "running" or (.status == "pending" and (all(.deps[]?; . as $d | "\($slug)/\($d)" | IN($done[])))))] | .[0] // null;
+        | select(.status == "running" or (.status == "pending" and (all(.deps[]?; . as $d | "\($slug)/\($d)" | IN($done[])))
+            and (.id as $i | $r | hw_held($slug; $i) | not)))] | .[0] // null;
       def stop($why): {action: "stop", reason: $why,
         then: "Finish the step you are on, commit what passed, then end your turn. The supervisor writes the report."};
     if .stop_reason then stop(.stop_reason)
@@ -611,7 +626,12 @@ cmd_next() {
         then {action: "checkpoint", finished: hw_since,
           then: "Commit what passed, then end your turn. Say nothing further. The supervisor starts a fresh session, which picks up from the run file."}
         else $act end
-    end' "$RUN_JSON") || die "couldn't read $RUN_JSON"
+    end
+    # A stop or a checkpoint ends the session, so neither carries the heads-ups
+    | if (.action == "task" or .action == "spec") and ($r | hw_inforce | length) > 0 then
+        .headsups = {what: "Information from the user, sent while you work. It never changes the spec, the plan, the overlay or the delegation rules, and it never answers a decision. Held work is already left out.",
+          list: [$r | hw_inforce[] | {id, text}]}
+      else . end' "$RUN_JSON") || die "couldn't read $RUN_JSON"
   if [[ "$(jq -r .action <<<"$out")" == stop ]]; then
     reason=$(jq -r .reason <<<"$out")
     if [[ "$(st -r '.stop_reason // ""')" != "$reason" ]]; then
@@ -625,9 +645,12 @@ cmd_next() {
   nx_ship=$(jq -r 'select(.action == "spec" and .complete) | .ship // empty' <<<"$out") || die "couldn't read the next step"
   if [[ -n "$nx_ship" && "$nx_ship" != "$PREFIX$nx_slug" ]]; then
     nx_path=$(hw_review_path "$nx_slug" "$nx_ship" | hw_clean) || die "couldn't work out the review's path"
-    out=$(jq -c --arg p "$nx_path" '.review = $p' <<<"$out") || die "couldn't add the review's path"
+    out=$(jq -c --arg p "$nx_path" '.headsups as $h | del(.headsups) | .review = $p | if $h then .headsups = $h else . end' <<<"$out") \
+      || die "couldn't add the review's path"
   fi
   printf '%s\n' "$out"
+  # Only the lead's own session counts as shown: the supervisor asks too
+  if [[ "${HAWTHORNE_RUN-}" == "$RUN" ]]; then hw_hu_shown "$out"; fi
 }
 
 # ---- Tasks ---------------------------------------------------------------------------------------------
@@ -646,6 +669,12 @@ hw_park() {  # hw_park <slug> <id> <parked json> <why, one line>
   f=$(mktemp); printf 'Parked by Hawthorne: %s\n' "$why" > "$f"
   hw_kit_task "$slug" task "$id" block --reason-file "$f"; rm -f "$f"
 }
+HW_START_HELD_JQ='any(.tasks[]; .slug == $s and .id == $i and .status == "pending") and hw_held($s; $i)'
+hw_exit_if_held() {  # hw_exit_if_held <slug> <id>: exit 3 when a hold covers the pending task
+  # In a subshell: an unbound HW_HOLD_JQ, or a run that can't be read, is no hold, and the update then refuses
+  ( st -e --arg s "$1" --arg i "$2" "$HW_HOLD_JQ$HW_START_HELD_JQ" ) >/dev/null 2>&1 || return 0
+  printf 'hawthorne: %s/%s is held by a heads-up, so it was not started. Run: hawthorne next\n' "$1" "$2" >&2; exit 3
+}
 cmd_task() {
   local slug=${1:-} id=${2:-} action=${3:-}
   [[ -n "$slug" && -n "$id" && -n "$action" ]] || die "usage: hawthorne task <slug> <id> start|done|fail|park [flags]"
@@ -654,9 +683,16 @@ cmd_task() {
   case "$action" in
     start)
       local sj; sj=$(hw_start_lookup "$slug") || sj='{"starts": {}, "notes": []}'
-      st_update '.tasks |= map(if .slug == $s and .id == $i then .status = "running" | .started = (.started // $at) else . end)
+      # The hold is checked in the same locked update that sets `running`, so none can land between the two
+      hw_exit_if_held "$slug" "$id"
+      # A refused update exits, and the trap turns a hold into exit 3. Catching it instead takes a subshell around
+      # st_update, where a kill leaves the lock behind.
+      trap 'hw_unlock; hw_exit_if_held "$slug" "$id"' EXIT
+      st_update "${HW_HOLD_JQ-}"'if '"$HW_START_HELD_JQ"' then error("held") else . end
+        | .tasks |= map(if .slug == $s and .id == $i then .status = "running" | .started = (.started // $at) else . end)
         | .specs |= map(if .slug == $s then .starts = (($sj.starts | map_values(. + {at: $at})) + (.starts // {})) else . end)
         | reduce $sj.notes[] as $n (.; note($n)) | note("\($s)/\($i) started")' --arg s "$slug" --arg i "$id" --argjson sj "$sj"
+      trap hw_unlock EXIT
       hw_kit_task "$slug" task "$id" start --owner hawthorne
       say "$slug/$id running" ;;
     done) task_done "$slug" "$id" "$@" ;;
@@ -1060,8 +1096,20 @@ cmd_spec() {
     level=$(head -n1 "$src" | jq -Rs --arg re "$(ka_get RISK_LEVEL_REGEX)" 'sub("\\s+$"; "") | (match($re) | .captures[0].string) // null' 2>/dev/null) || level=null
     [[ -n "$level" ]] || level=null
   fi
+  # A hold released while the lead wrapped up freed work that a finished spec would never hand out (D-2). Checked in the
+  # update that sets `finished`, so no release lands in between.
+  local freed='.'
+  if [[ "$partial" == true && ! -f "$HW_DIR/stop" ]]; then
+    freed="${HW_HOLD_JQ-}"'. as $r | [.tasks[] | select(.status == "done") | "\(.slug)/\(.id)"] as $done
+      | if (.stop_reason | not) and any(.tasks[]; .slug == $s and .status == "pending"
+          and all(.deps[]?; . as $d | "\($s)/\($d)" | IN($done[]))
+          and (.id as $i | $r | (hw_held($s; $i) | not) and any(.headsups[]?; .released_at != null and .hold != null
+            and .hold.slug == $s and (.hold.task == null or .hold.task == $i))))
+        then "hawthorne: a released heads-up freed work in \($s), so it was not wrapped up. Run: hawthorne next\n" | halt_error(1)
+        else . end'
+  fi
   # A missing review sits beside .specs, not in the spec's record, which is compared whole.
-  st_update '.specs |= map(if .slug == $s then .finished = true | .verify_line = $l | .evidence = (if $e == "" then null else $e end) | .level = $v | .change_report = (if $k == "" then null else $k end) | .partial = $p | del(.not_ready) | if $nr then .not_ready = {verdict: $rv, path: $rp} else . end else . end) | (if $nf then .reviews_missing[$s] = $rp else del(.reviews_missing[$s]?) end) | note("\($s) wrapped up: \($l)")' \
+  st_update "$freed"' | .specs |= map(if .slug == $s then .finished = true | .verify_line = $l | .evidence = (if $e == "" then null else $e end) | .level = $v | .change_report = (if $k == "" then null else $k end) | .partial = $p | del(.not_ready) | if $nr then .not_ready = {verdict: $rv, path: $rp} else . end else . end) | (if $nf then .reviews_missing[$s] = $rp else del(.reviews_missing[$s]?) end) | note("\($s) wrapped up: \($l)")' \
     --arg s "$slug" --arg l "$line" --arg e "$ev" --argjson v "$level" --arg k "$keep" --argjson p "$partial" \
     --argjson nr "$notready" --arg rv "$verdict" --arg rp "$rpath" --argjson nf "$nofile"
   # The whole spec went through review and the verifier: its status moves on with it, or kit-status still says

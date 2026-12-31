@@ -7,6 +7,7 @@
 #   hawthorne stop [--grace 20m] [--wait]   ask it to checkpoint and stop; killed only after the grace period
 #   hawthorne resume [run] [--budget 2h] [--per-session N] [--new-overlay]    restart from the run file after a stop, crash or reboot
 #   hawthorne report [run]      write and print .agent/hawthorne/report-<run>.md
+#   hawthorne headsup --text <t>|--text-file <f> [--hold <spec>[/<task>]] [--expect-base-move] | --release H-<n>
 # /hawthorne prep (you at the keyboard, with your agent):
 #   hawthorne preflight <slug...>   specs approved, tree clean, right branch, the kit's verify passes on the base
 #   hawthorne questions <slug...>   every question the run could hit: D-entries, plan, spec, proposals
@@ -16,8 +17,7 @@
 #   hawthorne overlay [run] [--add '<rule body>']...   write .agent/hawthorne/settings.json; forbidden rules are refused
 #   hawthorne lint-overlay [file]   check an overlay; exit 2 if it holds anything forbidden
 #   hawthorne approve [run]     record your approval of exactly this overlay and scope
-#   hawthorne probe [run]       from your own shell: does an excluded command run outside the sandbox under the overlay?
-#                               start runs it when the overlay excludes the kit's probe command; one model call an overlay
+#   hawthorne probe [run]       from your own shell: do excluded commands leave the sandbox? start runs it if any are
 # /hawthorne run (the lead, unattended):
 #   hawthorne next [run]        JSON: the next task, a spec to wrap up, or stop and why
 #   hawthorne task <slug> <id> start | done --branch <b> --verify-line <line>
@@ -67,6 +67,7 @@ case "$sub" in
   stop) cmd_stop "$@" ;;
   resume) cmd_resume "$@" ;;
   report) cmd_report "$@" ;;
+  headsup) cmd_headsup "$@" ;;
   preflight) cmd_preflight "$@" ;;
   questions) cmd_questions "$@" ;;
   init) cmd_init "$@" ;;

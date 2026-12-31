@@ -124,6 +124,9 @@ and `report.sh` the morning report. `policy.sh` says what a run may never do, an
 - **The decision judge** (`judge.sh`) only adds refusals, so every failure on its path is one. `hw_judge_gate` runs after
   the floor and is never called in `$( )`, which would swallow its exit. The report goes by the run file's `judge` list,
   not by `DECISION_JUDGE_CMD`: a night's refusals still show after the key changes.
+- **Heads-ups** (`headsup.sh`): `HW_HOLD_JQ` is the one definition of a held task. `run.sh` sources the file itself,
+  because tests load `run.sh` alone. The user's verbs are listed four times, two in `policy.sh` and two in
+  `hooks/kit-guard-bash.sh`: change them together.
 - **`hawthorne-gate.sh` and `hawthorne-guard.sh` exist only in a run's overlay,** never in a kit's settings. Allow rules
   can't beat `ask` rules, so the gate (`PermissionRequest`) is what answers prompts. It doesn't fire for background
   subagents (their calls are denied), so only one foreground task runs at a time. `dontAsk` denies before the hook
