@@ -3361,3 +3361,11 @@ The rule for "this task is ready" (pending, its dependencies done, not held) is 
 - **Revisit when:** none
 
 Two old edges of the run file's lock, both on main too, seen in review r2 of core-0-10-0-headsup. A command killed alone during the `mv` in `st_update` lets go of the lock while the `mv` still runs, so it can overwrite another command's write (repro: `.agent/review/ship/repro-s7-r2/parent-alone-mv.sh`). And a lock file whose pid can't be written, on a full disk, stays behind: by reading `kc_lock_try` only, not tried.
+
+### B-394: backlog add could read the title from a file
+- **Kind:** idea · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-30
+- **Source:** core-0-10-0-ideas plan
+- **Revisit when:** none
+
+`kit-status backlog add` takes a title only as `--title "<text>"`, on the command line. `/ideate` (core-0-10-0-ideas) files titles that an agent wrote after reading the repo, so quotes, backticks or a command name in one reach the shell and the shell guard. A `--title-file <f>`, like `--text-file`, would keep them off it; the skill text would then change too, which moves its locked render sum.
