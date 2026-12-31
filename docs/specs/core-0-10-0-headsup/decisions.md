@@ -18,10 +18,11 @@ the one check of that file that fails (1,289 pass). The user made such edits bef
 **Timeline impact:** none for A or B. C moves M2 and M3 by a night.
 
 ### D-2: What should happen when the user releases a hold while the lead is already wrapping up that spec as partial?   [blocks: T2]  [reversible: yes]
-**Status:** decided-by-hawthorne · **Raised:** 2026-12-30 by hawthorne · **Decided:** 2026-12-30
+**Status:** decided · **Raised:** 2026-12-30 by hawthorne · **Decided:** 2026-12-30
+**Answer (user):** A, confirmed by the user at the 2026-12-30 check-in: keep the refusal. The wrap-up exits 2 and the freed work is handed out.
+**Unblocked:** T2
 **Answer (Hawthorne, review in the morning):** Option A. it only adds a refusal, touches nothing in a run without heads-ups, and makes the release the user was promised real
   To reverse: revert the fix round's change to cmd_spec in lib/hawthorne/run.sh and its cases in tests/test-headsup-review1-0-10-0.sh (cost: one small commit, and review finding F2 becomes a known limit)
-**Unblocked:** T2
 **Why it matters now:** review r1 (F2) showed that the user is told "H-1 released.", the wrap-up then finishes the spec, and the freed task is never handed out. The report doesn't list it under "Needs you".
 **Context:** R7 refuses a release only once the spec is wrapped up, and R3 takes the hold out of force, so the release is valid (requirements.md). The wrap-up is `cmd_spec` with `--partial` (`lib/hawthorne/run.sh`), which today never looks at tasks. The time between the two can be an hour, since the lead runs its verify there.
 The delegation rules let the lead decide how a review finding that only tightens is fixed. Repro: `.agent/review/ship/repro-s7-r1/release-during-wrapup.sh`.
