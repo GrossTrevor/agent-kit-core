@@ -43,7 +43,7 @@ Only what the user chose:
 - `spec`: agree on a slug, then `kit-status backlog set B-<n> specced <slug>`.
 - `done`: `kit-status backlog set B-<n> done <where>`.
 - `merge`: `kit-status backlog set B-<n> merged B-<m>`.
-- `drop`: write the user's reason to a file, then `kit-status backlog set B-<n> dropped --reason-file <file>`.
+- `drop`: write the user's reason to `.agent/tmp/triage-B-<n>-reason.md` with the Write tool, then `kit-status backlog set B-<n> dropped --reason-file <file>`.
 - `keep`: nothing. If the user names a milestone, `kit-status backlog set B-<n> target <milestone>`.
 
 End with one line for each entry, and say that `{{SPECS_DIR}}/backlog.md` changed and isn't committed. For each `spec`, give `/{{SKILL_SPEC}} <slug>` as a step, and say

@@ -9,7 +9,7 @@
 #   listed names in one value): no skill-name line, and health's output is byte-identical to the as-is run's, with the
 #   same exit.
 # - control: SKILL_SHIP=ship still gives exactly R9's line.
-# The one thing masked before comparing: the free-space number in health's disk line. Synthetic data only; needs no git
+# The one thing masked before comparing: health's disk line (its number, PASS or WARN). Synthetic data only; needs no git
 # history of this repo. SHOW=1 prints health's output.
 set -uo pipefail
 # shellcheck source=lib.sh
@@ -53,7 +53,7 @@ health() {
   H=$(cd "$KROOT" && "$KI" health "$NV" </dev/null 2>&1); rc=$?
   if (( SHOW )); then printf '\n$ (%s, %s) kit-info health\n%s\n' "$MOCK" "${LBL:-}" "$H"; fi
 }
-mask() { sed -E 's/^(PASS|WARN|FAIL) disk [0-9]+ MB free/\1 disk N MB free/' <<<"$1"; }
+mask() { sed -E -e 's/^(PASS|WARN) disk [0-9]+ MB free(, close to [0-9]+ MB)?$/PASS disk N MB free/' -e 's/^FAIL disk [0-9]+ MB free/FAIL disk N MB free/' <<<"$1"; }
 SK_RE='(^|[[:space:]])skill-name([[:space:]]|$)'   # any line whose check name, or any word, is skill-name
 sk_lines() { grep -E -- "$SK_RE" <<<"$1" || true; }
 no_line() {

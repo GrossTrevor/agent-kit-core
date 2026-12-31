@@ -28,6 +28,10 @@ Rules:
 - Shared types, schemas, migrations, API contracts and shared-package changes are their own first
   tasks, serial. Consumers (each app) come after, and may run in parallel.
 - A test-writer task precedes each implementer task and owns only test files.
+- A spec with the line `**Type:** change`: the first task in the Task index is a test-writer task whose goal starts
+  `Behaviour-preserving:`. Its new tests cover `## Stays the same`, nothing the spec changes, and pass on the base branch.
+  Every other task depends on it, directly or through another task. Each file in `## Tests this changes` gets a row in
+  the pinned locked edits table (below). A row for a file that isn't listed there, a sum fixture aside, is an open question.
 - e2e: run `kit-info slots e2e` once, before planning tests. It says which framework this repo uses and how its tests are written and run, or that there is none. The repo's slot wins over the kit's default.
   - A framework: each task that changes a user journey gets a {{AGENT_TEST_WRITER}} task for an e2e test in that framework, verified with `{{VERIFY_CMD}} e2e`.
   - `none`: no e2e tasks; quote its reason in plan.md.

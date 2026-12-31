@@ -1,6 +1,6 @@
 ---
 name: {{SKILL_SPEC}}
-description: Start any new feature or bug fix in a kit-enabled repo by writing a three-file spec (EARS requirements, design, tasks) under {{SPECS_DIR}}/<slug>/ and getting the user's approval before planning.
+description: Start any feature, fix or change in a kit-enabled repo by writing a three-file spec (EARS requirements, design, tasks) under {{SPECS_DIR}}/<slug>/ and getting the user's approval before planning.
 ---
 # /{{SKILL_SPEC}} <feature or bug>
 
@@ -24,6 +24,10 @@ as "design approved", "skeleton deployed to dev" or "feature X in beta". Say wha
 - Which apps/packages change and which must not.
 - Out of scope.
 - For bugs, `bugfix.md`: current behavior, expected behavior, repro, the violated requirement.
+- For a change to how existing code works, or a refactor: the line `**Type:** change` under the title, and two sections:
+  - `## Stays the same`: numbered requirements for what callers rely on and the change must keep, each one a test can check.
+  - `## Tests this changes`: one `- ` line for each existing test, fixture or snapshot that has to change, its path in
+    backticks first, then why. Write `none` when there is none. The user approves this list with the spec.
 - `## Milestones`, a table `kit-status` reads. Target is `YYYY-MM-DD` or `none`; with no milestones, leave
   the table's rows empty and say so.
   ```
@@ -45,6 +49,9 @@ as "design approved", "skeleton deployed to dev" or "feature X in beta". Say wha
 Ordered checklist: shared/interface changes first, tests before implementation for each component,
 each task naming the files it owns and its verify command. Start each line with its task id, as
 `- [ ] T1: …`, so a box ticked outside the pipeline, as some editors do, counts for that task.
+
+For a change, the first task only writes tests. They pin `## Stays the same`, and they pass on the base branch before any code
+changes. Every other task comes after it.
 
 ## Finish
 Self-critique: contradictions, requirements without a check, missing error and permission cases,

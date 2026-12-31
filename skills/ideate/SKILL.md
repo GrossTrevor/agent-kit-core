@@ -58,5 +58,5 @@ For each pick, write its text (the evidence, the value, the risk, a first step) 
 
 `kit-status backlog add --kind idea --size <S|M|L> --title "<title>" --source "/ideate <date>, lens <lens>" --text-file <file>`
 
-File nothing else. End with the ids, and say that `{{SPECS_DIR}}/backlog.md` changed and isn't committed. The next step is the user's: `/triage B-<n>` to
+File nothing else. End with the ids. If anything was filed, say that `{{SPECS_DIR}}/backlog.md` changed and isn't committed. The next step is the user's: `/triage B-<n>` to
 look closer, or `/{{SKILL_SPEC}} <slug>` to start one. `/usage` shows what the session has used.
