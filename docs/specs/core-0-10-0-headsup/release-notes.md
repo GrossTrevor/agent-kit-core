@@ -65,9 +65,14 @@ No mock changed.
 - A heads-up waits for the lead's next step, which can be an hour or more away.
 - No real run has used it.
 - A held task that was started and then failed is pending in the run file, but `kit-status` still shows it as in
-  progress (review r1, F3). `kit-status` has no action that puts a started task back.
+  progress (review r1, F3). `kit-status` has no action that puts a started task back (B-389).
 - After a hold, the command says that the spec is wrapped up at the lead's next step. When another spec goes first, that
-  comes later, and the hold can be released until then.
+  comes later, and the hold can be released until then (B-390).
+- Closing the terminal at the moment `hawthorne headsup` writes can leave `.agent/hawthorne/.lock` behind. Later writes
+  to the run then refuse, with the command that removes it, until it's gone (B-386).
+- A hold released in the instant that `next` records `all-parked` is lost for that night (B-387).
+- When `next` can't write its answer, on a full disk for example, it exits 0, where 0.9.1 exits 1 (B-388).
+- A run already told to stop still wraps up a spec whose hold was just released.
 - An older `hawthorne` reads the heads-ups as an unknown field, and ignores their holds.
 - In a run folder that can't be written, `next` still prints its answer, then waits about 10 seconds trying to record
   that a heads-up was shown.
