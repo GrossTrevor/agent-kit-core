@@ -18,6 +18,8 @@ What it holds:
   credentials, and a FAIL means the stage doesn't start. The `moab` launcher only wraps `hawthorne start`.
 - **kit-status** (`bin/kit-status`, `skills/status/`): where each spec stands, computed from files and git, with a
   forecast labelled as an estimate; `kit-status estimate <slug>`, which turns the repo's own history into time, cost and seven-day-limit ranges per run mode with a recommendation; the decision log, `decisions.md`, that `/decide` (`skills/decide/`) walks, with `kit-status decision template` printing the brief format; and the backlog of work found but not done, `kit-status backlog`. `kit-status route attended|hawthorne|moab <name>...` prints each name's next step in that mode ([Front doors](#front-doors)).
+  `kit-status backlog note` adds a dated note at the end of an entry, whatever its status, and changes no field.
+- **Ideas and triage** (`skills/{ideate,triage}/`): `/ideate` is one capped round of ideas for the repo, and files only the ones the user picks; `/triage` researches a few backlog entries, notes the findings in each and sets statuses as the user decides. Only the user can start either, and their texts limit what they write to the backlog and scratch files.
 - **kit-metrics** (`bin/kit-metrics`, `lib/metrics/`): `log` and `show` keep one row per shipped spec; `report` reads run files,
   streams, that file and transcripts and prints runs, tasks by size, tokens by model, attended sessions and reviews as
   markdown or `--json`; `context` reads transcripts and prints start, peak and tool-result tokens (an estimate) of main
@@ -45,6 +47,7 @@ lib/        adapter.sh  common.sh  steps.sh  redact.sh  kit-common.sh  kit-rules
             install/  the installer's steps (place, hooks, settings, rules block, tools)
 agents/     planner.md  test-writer.md  implementer.md  reviewer.md  verifier.md  (templates)
 skills/     hawthorne/  moab/  decide/  status/  spec/  ship/  verify/  onboard/  formal-model/
+            ideate/  triage/
             (templates, rendered by the kit's installer)
 rules/      CORE-RULES.md  WORKFLOW-RULES.md      (templates)
 templates/  morning-actions.txt (the default)  campaign.md (what /moab plan starts from)

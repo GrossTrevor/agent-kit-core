@@ -91,6 +91,9 @@ starts from `view_json`, so screens, checks and reports can't disagree.
   can't read is exit 2 or `refused`, never "no run". The front doors (the ship, hawthorne and moab skills) handle each step
   by name, so a new step needs a line there, and that moves their render sums.
 - **Linked worktrees read but never write** (`require_writable`): the lead records what agents report.
+- **`backlog note` only appends,** after the entry's last line that isn't empty, so no field or later entry changes.
+- **`lock_acquire` only notes TERM, INT and HUP until `LOCKED` is set:** a signal between the lock file's creation and
+  `LOCKED` left the lock behind.
 - **`--check` relies on subjects** (`feat(<task-id>)`, `test(<task-id>)`), because worktree branches get deleted after
   merging. Kits' agents must keep those subjects.
 - **Passing text:** kits' guards scan command lines, so briefs and reasons that name a deploy command or env file go
@@ -206,6 +209,7 @@ lives in ADAPTER.md, so read it before adding one.
   never runs it.
 - **`tools/agent-eval.sh`** runs agent eval sweeps on the tasks in `tools/eval/tasks/`. Only the user starts `run`: it
   spends money, and it refuses inside Claude Code and Hawthorne runs. Agents may use `list`, `size` and `compare`.
+  A skill with `disable-model-invocation: true` costs a session nothing, so `size` leaves it out.
   `tools/eval/tasks/` and `tools/eval/grade-lib.sh` must not change between a baseline and the sweeps compared with it.
   A new test of it puts a CLI stub first on `PATH` and stops if that stub isn't the one found.
 - **Run release-check once by day on the release's base, before the release night,** so a test that fails only in its
