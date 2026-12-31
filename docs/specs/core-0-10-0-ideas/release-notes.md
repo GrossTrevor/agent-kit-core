@@ -55,14 +55,14 @@ No mock changed.
 
 - Notes, rounds and triages have never run for real. The tests check the skills' texts, not whether a lead follows them.
   The installed 0.9.1 `kit-status` has no `note`.
-- `/ideate` puts an idea's title on the command line, and `add` can't read a title from a file.
+- `/ideate` puts an idea's title on the command line, and `add` can't read a title from a file (B-394).
 - A kill in the middle of the copy, or a write that fails part way (such as on a full disk), can leave part of
-  backlog.md, as for `add` and `set`.
-- `backlog add` still accepts a text with a NUL byte, as on 0.9.1.
+  backlog.md, as for `add` and `set` (B-396).
+- `backlog add` still accepts a text with a NUL byte, as on 0.9.1 (B-395).
 - "Read only" is the brief's rule for an Explore agent, which has Bash. It is not a lock.
 - The caps are text in the skills, and no script holds them.
 - `/triage`'s drop step says to write the reason "to a file" without naming `.agent/tmp/`, though the text is meant to
-  write scratch files nowhere else (R10).
+  write scratch files nowhere else (R10, B-399).
 - `redact_ids` treats a failed read of `IDENTIFIER_PATTERNS` as "no patterns", so a `kit-issue` would be written without
-  the kit's own patterns. `add` has this today and `note` inherits it. Found by reading the code, not reproduced.
+  the kit's own patterns. `add` has this today and `note` inherits it. Found by reading the code, not reproduced (B-400).
 - `size` leaves out a skill whose frontmatter has the exact line and also a second line that contradicts it.
