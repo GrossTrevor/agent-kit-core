@@ -44,7 +44,8 @@ No round, triage or note has run for real. The tests check what the two skills s
 From `git diff --name-only main HEAD -- tests/`:
 
 - New: `tests/test-agent-eval-hidden-0-10-0.sh`, `tests/test-backlog-note-0-10-0.sh`,
-  `tests/test-backlog-note-prop-0-10-0.sh` and `tests/test-ideas-skills-0-10-0.sh`.
+  `tests/test-backlog-note-prop-0-10-0.sh`, `tests/test-backlog-note-review1-0-10-0.sh` and
+  `tests/test-ideas-skills-0-10-0.sh`.
 - The user's locked edits (commit `a1209ac`, D-3): `tests/test-agent-eval-size-0-10-0.sh`, which now skips a skill only
   the user can start, and `tests/fixtures/render-0.4.0.sha256`, with the sums of the two new skills.
 
@@ -55,7 +56,9 @@ No mock changed.
 - Notes, rounds and triages have never run for real. The tests check the skills' texts, not whether a lead follows them.
   The installed 0.9.1 `kit-status` has no `note`.
 - `/ideate` puts an idea's title on the command line, and `add` can't read a title from a file.
-- A kill in the middle of the copy can leave part of backlog.md, as for `add` and `set`.
+- A kill in the middle of the copy, or a write that fails part way (such as on a full disk), can leave part of
+  backlog.md, as for `add` and `set`.
+- `backlog add` still accepts a text with a NUL byte, as on 0.9.1.
 - "Read only" is the brief's rule for an Explore agent, which has Bash. It is not a lock.
 - The caps are text in the skills, and no script holds them.
 - `/triage`'s drop step says to write the reason "to a file" without naming `.agent/tmp/`, though the text is meant to

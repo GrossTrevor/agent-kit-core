@@ -275,7 +275,16 @@ bl_note() {
   done
   bl_need_main note
   bl_one_line "$by" || problems+=("by: must be one line")
+  local _nt_had=${#problems[@]} _nt_all _nt_left
   bl_text "$text" "$have_text" "$tfile"
+  # A NUL can hide a heading that redaction's $( ) then uncovers, or eat the last newline. Not in bl_text: add keeps
+  # its behaviour (R20). Counted in bytes, since a variable can't hold one.
+  if (( ${#problems[@]} == _nt_had )); then
+    if ! { _nt_all=$(wc -c < "$CTX/text.md") && _nt_left=$(LC_ALL=C tr -d '\000' < "$CTX/text.md" | wc -c); }; then
+      problems+=("text: can't read $CTX/text.md")
+    elif [[ "$_nt_all" != "$_nt_left" ]]; then problems+=("text: holds a NUL byte")
+    fi
+  fi
   if (( ${#problems[@]} )); then
     printf 'kit-status: not noted:\n' >&2
     for p in "${problems[@]}"; do printf '  - %s\n' "$p" >&2; done
