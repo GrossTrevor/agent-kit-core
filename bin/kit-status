@@ -39,7 +39,7 @@
 #   kit-status backlog set B-<n> open | specced <slug> | done <where> | merged B-<m> | dropped (--reason <t> | --reason-file <f>)
 #   kit-status backlog set B-<n> target <milestone>|none
 #   kit-status backlog list [--kind <k>] [--target <m>] [--status open|all|specced|done|merged|dropped] [--json]
-#   kit-status backlog show B-<n>
+#   kit-status backlog show B-<n> | note B-<n> (--text <text> | --text-file <f>) [--by <who>]   note adds to the entry's end
 #   kit-status backlog export [--kind <k>] [--status open|all|...]   scrubbed markdown, for a bug report
 # Pass any text naming a deploy command or env file through a file: the shell guard scans command lines.
 # State: .agent/status/<slug>.json in the main checkout, the same on every branch.

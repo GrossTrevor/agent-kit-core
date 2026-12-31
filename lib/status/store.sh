@@ -59,12 +59,33 @@ require_writable() {
   fi
   lock_acquire
 }
+lock_signal() {  # lock_signal <TERM|INT|HUP>: let go of the lock, then end by that signal
+  trap '' TERM INT HUP  # a second signal must not run cleanup again: the lock may be someone else's by then
+  # Emptied because bash also runs the EXIT trap when the signal below ends it.
+  cleanup; LOCKED="" CTX=""
+  # By the signal, not exit: a caller's bash takes an INT its child exits from as handled, and goes on.
+  trap - "$1"; kill -s "$1" "$$"
+}
 lock_acquire() {  # kc_lock_try (lib/common.sh): one holder, even under parallel fan-out
-  local l="$STATUS_DIR/.lock" i
+  local l="$STATUS_DIR/.lock" i _la_s _la_got=""
+  # A signal between the lock file's creation and LOCKED would leave the lock behind, so until then it is only noted.
+  # shellcheck disable=SC2064  # the signal's name is fixed here, on purpose
+  for _la_s in TERM INT HUP; do trap "_la_got=$_la_s" "$_la_s"; done
   for (( i = 0; i < 100; i++ )); do
-    if kc_lock_try "$l"; then LOCKED=$l; return 0; fi
+    if ( trap '' TERM INT HUP; kc_lock_try "$l" ); then
+      LOCKED=$l
+      # shellcheck disable=SC2064
+      for _la_s in TERM INT HUP; do trap "lock_signal $_la_s" "$_la_s"; done
+      # A signal during the exit's own cleanup would run it again, and remove the next holder's lock.
+      trap 'trap "" TERM INT HUP; cleanup' EXIT
+      [[ -z "$_la_got" ]] || lock_signal "$_la_got"
+      return 0
+    fi
+    [[ -z "$_la_got" ]] || lock_signal "$_la_got"
     sleep 0.1
   done
+  trap - TERM INT HUP
+  [[ -z "$_la_got" ]] || lock_signal "$_la_got"
   die "another kit-status holds $l. If none is running, the user can remove it: $(kc_lock_remove_cmd "$l")"
 }
 
