@@ -1,6 +1,7 @@
 # shellcheck shell=bash
 # kit-status backlog: work found but not done (core-0-7-0-backlog design §2 and §3). One markdown file,
-# <SPECS_DIR>/backlog.md in the main checkout, written only by add and set (append-only; set rewrites one line).
+# <SPECS_DIR>/backlog.md in the main checkout, written only by add, set and note (add appends an entry, set rewrites one
+# line, note adds lines at an entry's end).
 # bl_parse is the one reader: list, show and the id counter all start from it, so they can't disagree.
 # Writers take the lock (require_writable) and read the file again under it.
 
@@ -57,22 +58,48 @@ bl_find() {  # bl_find <id> → that entry's JSON from $BL_JSON, or fails
   local e; e=$(jq -c --arg id "$1" 'map(select(.id == $id))[0] // empty' <<<"$BL_JSON") && [[ -n "$e" ]] || return 1
   printf '%s\n' "$e"
 }
-bl_need_main() {  # a writer's first check: the main checkout only, and the way out for an agent worktree
-  is_linked_worktree "$ROOT" && die "this is an agent worktree: the backlog is written from the main checkout. List the entry in your final message (kind, size, title, text); the lead files it with kit-status backlog add."
+bl_need_main() {  # bl_need_main [note]: a writer's first check: the main checkout only, and the way out for an agent worktree
+  local _nm_what="List the entry in your final message (kind, size, title, text); the lead files it with kit-status backlog add."
+  [[ "${1:-}" != note ]] || _nm_what="List the note in your final message (the entry's id and the text); the lead files it with kit-status backlog note."
+  is_linked_worktree "$ROOT" && die "this is an agent worktree: the backlog is written from the main checkout. $_nm_what"
   return 0
+}
+# bl_text <text> <have_text> <file>: the text of an add or a note, checked, in $CTX/text.md with a newline at its end.
+# Adds to the caller's problems array, so never call it in $( ).
+bl_text() {
+  local _tx_f="$CTX/text.md" _tx_end _tx_rc=0
+  if [[ -n "$3" && $2 == 1 ]]; then problems+=("text: give --text or --text-file, not both")
+  elif [[ -n "$3" ]]; then
+    if [[ -f "$3" ]]; then cat "$3" > "$_tx_f" || problems+=("text: can't read $3"); else problems+=("text: no such file: $3"); fi
+  elif (( $2 )); then printf '%s\n' "$1" > "$_tx_f" || problems+=("text: can't write $_tx_f")
+  else problems+=("text: needed (--text <text> or --text-file <f>)"); fi
+  [[ -f "$_tx_f" ]] || return 0
+  if ! grep -q '[^[:space:]]' "$_tx_f"; then problems+=("text: is empty")
+  else
+    grep -q '^### ' "$_tx_f" || _tx_rc=$?
+    case $_tx_rc in
+      0) problems+=("text: a line starts with '### ', which would split the entry; indent it or reword it") ;;
+      1) ;;
+      *) problems+=("text: can't read $_tx_f") ;;
+    esac
+  fi
+  if ! _tx_end=$(tail -c1 "$_tx_f"); then problems+=("text: can't read $_tx_f")
+  elif [[ -n "$_tx_end" ]]; then printf '\n' >> "$_tx_f" || problems+=("text: can't write $_tx_f")
+  fi
 }
 
 cmd_backlog() {
   local v=${1:-}
-  [[ -n "$v" ]] || die "usage: kit-status backlog add|set|list|show|export (see kit-status --help)"
+  [[ -n "$v" ]] || die "usage: kit-status backlog add|set|note|list|show|export (see kit-status --help)"
   shift
   case "$v" in
     add) bl_add "$@" ;;
     set) bl_set "$@" ;;
+    note) bl_note "$@" ;;
     list) bl_list "$@" ;;
     show) bl_show "$@" ;;
     export) bl_export "$@" ;;
-    *) die "unknown backlog verb: $v (add, set, list, show, export; see kit-status --help)" ;;
+    *) die "unknown backlog verb: $v (add, set, note, list, show, export; see kit-status --help)" ;;
   esac
 }
 
@@ -116,17 +143,7 @@ bl_add() {
     [[ "${!p}" != *' · **'* ]] || problems+=("$p: can't hold ' · **' (it separates the fields of a line)")
   done
   local tf="$CTX/text.md"
-  if [[ -n "$tfile" && $have_text == 1 ]]; then problems+=("text: give --text or --text-file, not both")
-  elif [[ -n "$tfile" ]]; then
-    if [[ -f "$tfile" ]]; then cat "$tfile" > "$tf" || problems+=("text: can't read $tfile"); else problems+=("text: no such file: $tfile"); fi
-  elif (( have_text )); then printf '%s\n' "$text" > "$tf"
-  else problems+=("text: needed (--text <text> or --text-file <f>)"); fi
-  if [[ -f "$tf" ]]; then
-    if ! grep -q '[^[:space:]]' "$tf"; then problems+=("text: is empty")
-    elif grep -q '^### ' "$tf"; then problems+=("text: a line starts with '### ', which would split the entry; indent it or reword it")
-    fi
-    [[ -z "$(tail -c1 "$tf")" ]] || printf '\n' >> "$tf"
-  fi
+  bl_text "$text" "$have_text" "$tfile"
   if (( ${#problems[@]} )); then
     printf 'kit-status: not added:\n' >&2
     for p in "${problems[@]}"; do printf '  - %s\n' "$p" >&2; done
@@ -239,6 +256,54 @@ bl_set() {
   { head -n $(( ln - 1 )) "$path"; printf '%s\n' "$line"; tail -n +$(( ln + 1 )) "$path"; } > "$out" || die "can't read $path"
   cp "$out" "$path" || die "can't write $path"
   echo "$id set in $(bl_rel)"
+}
+
+# note: a dated note after the entry's last line that isn't empty, so the blank lines before the next entry stay where
+# they are. Only an empty line counts as blank, as in show: a line of spaces belongs to the entry.
+bl_note() {
+  local id=${1:-} text="" tfile="" by="" have_text=0 problems=() p
+  [[ -n "$id" ]] || die "usage: kit-status backlog note B-<n> (--text <text> | --text-file <f>) [--by <who>]"
+  shift
+  bl_id "$id"
+  while (( $# )); do
+    case "$1" in
+      --text) text=${2-}; have_text=1; shift 2 || die "--text needs a value" ;;
+      --text-file) tfile=${2-}; shift 2 || die "--text-file needs a path" ;;
+      --by) by=${2-}; shift 2 || die "--by needs a value" ;;
+      *) die "unknown argument: $1 (see kit-status --help)" ;;
+    esac
+  done
+  bl_need_main note
+  bl_one_line "$by" || problems+=("by: must be one line")
+  bl_text "$text" "$have_text" "$tfile"
+  if (( ${#problems[@]} )); then
+    printf 'kit-status: not noted:\n' >&2
+    for p in "${problems[@]}"; do printf '  - %s\n' "$p" >&2; done
+    exit 2
+  fi
+
+  require_writable
+  local path day entry kind s e last end_c rx tf="$CTX/text.md" out="$CTX/backlog.new"
+  if ! { path=$(bl_path) && day=$(today); }; then die "can't build the note. Nothing was changed."; fi
+  # bl_parse reads a folder or a dead link as no file, which would say the id isn't there.
+  if [[ -e "$path" || -L "$path" ]] && ! [[ -f "$path" && -r "$path" ]]; then die "can't read $path. Nothing was changed."; fi
+  bl_entries
+  entry=$(bl_find "$id") || die "$id isn't in $(bl_rel)"
+  if ! { kind=$(jq -r '.kind' <<<"$entry") && s=$(jq -r '.line' <<<"$entry") && e=$(jq -r '.end' <<<"$entry"); }; then die "can't read $id. Nothing was changed."; fi
+  if [[ "$kind" == kit-issue ]]; then  # it may leave the repo, so its notes are redacted as its text was
+    if ! { rx=$(redact_ids "$MAIN" < "$tf"; r=$?; printf x; exit "$r") && [[ "$rx" == *x ]] && printf '%s' "${rx%x}" > "$tf"; }; then
+      die "not noted: the kit-issue's note couldn't be redacted, so nothing was written. Check IDENTIFIER_PATTERNS in $(kc_config_name)."
+    fi
+  fi
+  last=$(awk -v s="$s" -v e="$e" 'NR >= s && NR <= e && $0 != "" { l = NR } END { if (!l) exit 1; print l }' "$path") || die "can't read $path. Nothing was changed."
+  head -n "$last" "$path" > "$out" || die "can't read $path. Nothing was changed."
+  end_c=$(tail -c1 "$out") || die "can't read $path. Nothing was changed."
+  if [[ -n "$end_c" ]]; then printf '\n' >> "$out" || die "can't build the note. Nothing was changed."; fi
+  printf '\n**Note, %s%s:**\n\n' "$day" "${by:+ by $by}" >> "$out" || die "can't build the note. Nothing was changed."
+  cat "$tf" >> "$out" || die "can't build the note. Nothing was changed."
+  tail -n +$(( last + 1 )) "$path" >> "$out" || die "can't read $path. Nothing was changed."
+  cp "$out" "$path" || die "can't write $path"
+  echo "$id noted in $(bl_rel)"
 }
 
 bl_list() {
