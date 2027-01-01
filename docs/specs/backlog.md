@@ -3598,3 +3598,19 @@ A test-writer's Bash call that wrote a whole test file as a heredoc was refused 
 - **Revisit when:** none
 
 `owner_branch` (`lib/status/store.sh`) keeps its answer in a file under `$CTX` for the whole process, a failed git or jq call included (status 2 with the fallback branch). A recorded branch that is deleted, or a git that failed once, is then answered from the file until a claim or a start clears it. It fails closed for writers, which refuse on 2. Also `spec_cat` takes a failed git as "not on the branch" and may read main's copy, so `sync` could import main's older plan (compare B-413). Both were read in the code by core-suite-speed's T3.4 test-writer and not reproduced: confirm with a run first.
+
+### B-418: The suite fingerprint doesn't cover shellcheck settings from outside the core
+- **Kind:** limit · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2027-01-01
+- **Source:** core-suite-speed T1.1
+- **Revisit when:** none
+
+The fingerprint of a vendored core (`ts__hash`, `tests/suite.sh`) covers the files and the versions of bash, git, jq and shellcheck. It doesn't cover shellcheck settings from outside the core: `SHELLCHECK_OPTS`, or a `.shellcheckrc` above the copy or in the home directory, can loosen the shellcheck run that a pass record then stands for. Other tools the tests use (awk, sed, coreutils, flock) aren't covered either, by the spec's choice. Found by core-suite-speed's T1.1 implementer, by reading.
+
+### B-419: An unusable CORE_TESTS_DIR falls back silently
+- **Kind:** limit · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2027-01-01
+- **Source:** core-suite-speed T1.1
+- **Revisit when:** none
+
+When `CORE_TESTS_DIR` names a directory that can't be used (missing, a link, open to others, relative), `ts_dir` (`tests/suite.sh`) goes on to `/tmp/claude-<uid>` and says nothing, as core-suite-speed's design orders. A test or a hand run that means to stay apart can so reach the real shared directory: it happened once while T1.1 was built. A warning line would do, or a refusal when the variable is set and unusable.
