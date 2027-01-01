@@ -53,7 +53,11 @@ ts__hash() {
   _ts_odd=$(find . ! -type f ! -type d -print) && [[ -z "$_ts_odd" ]] || return 1
   # The names go in NUL-separated, so no name can pass for two, however sha256sum prints it.
   _ts_names=$(find . -type f -print0 | sort -z | sha256sum) || return 1
-  _ts_exec=$(find . -type f -perm -u+x -print0 | sort -z | sha256sum) || return 1
+  # One list for each of the three executable bits: "-perm -u+x" alone misses a change of the others.
+  _ts_exec=""
+  for _ts_v in u g o; do
+    _ts_exec+=$(find . -type f -perm "-$_ts_v+x" -print0 | sort -z | sha256sum) || return 1
+  done
   _ts_sums=$(find . -type f -print0 | sort -z | xargs -0 sha256sum --) || return 1
   printf '%s\n' "$_ts_all" "$_ts_names" "$_ts_exec" "$_ts_sums" | sha256sum
 }
