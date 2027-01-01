@@ -124,8 +124,12 @@ ts_order() {
       sort -s -t $'\t' -k1,1n -k2,2nr | cut -f3-) || return 0
   _ts_new=()
   while IFS= read -r _ts_f; do _ts_new+=("$_ts_f"); done <<<"$_ts_out"
-  # A shorter list would leave test files unrun and the suite green.
-  if (( ${#_ts_new[@]} == $# )); then TS_ORDER=("${_ts_new[@]}"); fi
+  # A file lost here goes unrun and the suite stays green. So: as many as were given, and each as often as given.
+  if (( ${#_ts_new[@]} == $# )) &&
+      LC_ALL=C awk 'NR == FNR { n[$0]++; next } { n[$0]-- } END { for (f in n) if (n[f]) exit 1 }' \
+        <(printf '%s\n' "$@") <(printf '%s\n' "${_ts_new[@]}"); then
+    TS_ORDER=("${_ts_new[@]}")
+  fi
   return 0
 }
 
