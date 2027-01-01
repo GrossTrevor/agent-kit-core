@@ -3654,3 +3654,27 @@ In the locked `tests/test-suite-record-0-10-0.sh` the `TIMES` snippet ends in a 
 - **Revisit when:** none
 
 With more than one suite on the machine, a slot that comes free goes to whichever queued file asks next (`ts_run`, `tests/suite.sh`), not to the one that has waited longest. Queued files back off to 0.8 s, so a suite that starts later can get ahead of one that has waited a while. Nothing starves for good while suites end, and core-suite-speed asks for no order between ordinary files (R14, R20). A queue per machine would make it fair.
+
+### B-425: hawthorne questions reads the ship branch's committed copy over newer or edited files
+- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2027-01-01
+- **Source:** core-suite-speed T3.4
+- **Revisit when:** none
+
+`hawthorne questions <slug>` reads the spec from `ship/<slug>`'s committed copy, even when that branch is checked out with uncommitted edits, when main's copy is newer, or when a stage branch holds the live one. `kit-status` reads the edited or newer copy in the same layouts, so the two can disagree. Pinned as today's behaviour in `tests/test-speed-same-lookups-0-10-0.sh` (layouts edited, behind and stage), so a change here needs that test edited by the user. Found by core-suite-speed's T3.4 test-writer.
+
+### B-426: decision add starts a second log on a branch without the spec
+- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2027-01-01
+- **Source:** core-suite-speed T3.4
+- **Revisit when:** none
+
+On a branch that doesn't hold the spec, `kit-status decision add` starts a new `decisions.md` although the base has one, which forks the log and can reuse a D-n. `dec_write_guard` (`lib/status/decisions.sh`) is meant to refuse a write that forks it. Pinned as today's behaviour in `tests/test-speed-same-lookups-0-10-0.sh`, so a fix needs that test edited by the user. Found by core-suite-speed's T3.4 test-writer on the mock kits.
+
+### B-427: spec_exists_anywhere ignores the base and returns 128
+- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2027-01-01
+- **Source:** core-suite-speed T3.4
+- **Revisit when:** none
+
+`spec_exists_anywhere` (`lib/status/store.sh`) doesn't look at the base branch, and it returns git's 128 when only the base has the spec, where its callers expect 0 or 1. Left out of `tests/test-speed-same-lookups-0-10-0.sh`, so nothing pins it. Found by core-suite-speed's T3.4 test-writer.
