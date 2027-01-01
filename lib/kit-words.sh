@@ -1,9 +1,14 @@
 # shellcheck shell=bash
 # shellcheck disable=SC2016  # the awk program is text bash must not expand
 # shellcheck disable=SC2034  # KW_WHY is read by the guard that sources this
-# The shell guard's word reader and its commit rule (core-0-10-0-change, R8-R13). It reads command text, so it is a
-# tripwire and not a boundary: a script, a git alias, a variable or a second level of quoting isn't seen, and neither is
-# a command substitution inside double quotes.
+# The shell guard's word reader and its two rules (core-0-10-0-change): commits (R8-R13) and changes of a hook file
+# (R17-R19, which also needs lib/kit-hookfile.sh). It reads command text, so it is a tripwire and not a boundary: a
+# script, a git alias, a variable or a second level of quoting isn't seen, and neither is a command substitution inside
+# double quotes.
+#
+# The hook rule reads R17's list and nothing more. Known limits (D-2): a path holding $, a backtick, a glob or a brace;
+# a relative path after a cd that can't be resolved; pushd and a wrapper's own change of directory (env -C); removing a
+# parent (rm -rf .git); another repo's hook from this one.
 #
 # One awk pass cuts the command into simple commands as the shell does, and reads the script of `bash -c` or `eval` once
 # more. Its records, one a line, in KW_REC:
@@ -355,15 +360,18 @@ END {
 }
 '
 
+KW_READ=""
 # kw_read <command> <its line count>: fills KW_REC, KW_HIT and KW_CUT. 1 when the reading can't be trusted.
+# One process reads one command, so the second rule to ask gets the first one's reading.
 kw_read() {
   local kw_out kw_last
+  [[ -z "$KW_READ" ]] || return 0
   KW_REC=() KW_HIT=0 KW_CUT=0
   kw_out=$(LC_ALL=C awk "$KW_AWK" <<<"$1") || return 1
   mapfile -t KW_REC <<<"$kw_out"
   kw_last=${KW_REC[${#KW_REC[@]} - 1]}
   [[ "$kw_last" =~ ^Z\ ([0-9]+)\ ([012])\ ([01])$ && "${BASH_REMATCH[1]}" == "$2" ]] || return 1
-  KW_HIT=${BASH_REMATCH[2]} KW_CUT=${BASH_REMATCH[3]}
+  KW_HIT=${BASH_REMATCH[2]} KW_CUT=${BASH_REMATCH[3]} KW_READ=1
 }
 
 # kw_names <command> <word>...: the command holds each word, in any letter case and however it is split by quotes,
@@ -401,6 +409,196 @@ kw_commit_rule() {
       (( KW_CUT )) || return 0
       kw_names "$1" hook || { kw_names "$1" git && { kw_names "$1" commit || kw_names "$1" core.hookspath; }; } || return 0
       KW_WHY="this command can't be read to its end: a quote, a \$( or a heredoc is never closed. Close it, write a long message to a file and use -F <file>, or give the user the command." ;;
+  esac
+  return 1
+}
+
+# kw_may_change <command>: whether the hook rule has to read it: a > or a word of R17's list, however it is split by
+# quotes, backslashes and line ends. Not the names of hooks: a link to one needn't hold them.
+kw_may_change() {
+  local LC_ALL=C kw_q=$'[\'"\\\n]*' kw_word kw_one kw_re="" kw_i
+  [[ "$1" != *'>'* ]] || return 0
+  for kw_word in rm unlink mv truncate chmod touch tee cp ln install sed dd; do
+    kw_one=""
+    for (( kw_i = 0; kw_i < ${#kw_word}; kw_i++ )); do kw_one+="${kw_one:+$kw_q}${kw_word:kw_i:1}"; done
+    kw_re+="${kw_re:+|}$kw_one"
+  done
+  kw_re="(^|[^A-Za-z0-9_])($kw_re)([^A-Za-z0-9_]|\$)"
+  [[ "$1" =~ $kw_re ]]
+}
+
+# kw_path <word>: adds the file it names, seen from KW_DIR, to KW_PATHS, and the word as written to KW_NAMED. A word
+# that can't be resolved is left out: refusing it would stop ordinary scripts.
+kw_path() {
+  local kw_p=${1//$'\002'/$'\n'}
+  case "$kw_p" in
+    "" | *'$'* | *'`'* | *'*'* | *'?'* | *'['* | *'{'*) return 0 ;;
+    \~ | \~/*) kw_p=$HOME${kw_p:1} ;;
+    "~"*) return 0 ;;
+  esac
+  if [[ "$kw_p" != /* ]]; then
+    [[ -n "$KW_DIR" ]] || return 0
+    kw_p=$KW_DIR/$kw_p
+  fi
+  case "$kw_p" in /dev/null | /dev/stdout | /dev/stderr | /dev/tty) return 0 ;; esac
+  KW_PATHS+=("$kw_p") KW_NAMED+=("$1")
+}
+
+# kw_changed <command name> <index of its first argument>: kw_path for each word of KW_W that the command writes, moves
+# or deletes, by that command's own options. GNU programs take options anywhere, and any start of a long one.
+kw_changed() {
+  local kw_cmd=$1 kw_i kw_k kw_w kw_c kw_long kw_val kw_end=0 kw_script=0 kw_inplace=0 kw_mode=0 kw_dirs=0 kw_short="" kw_longs=""
+  local -a kw_ops=() kw_to=()
+  case "$kw_cmd" in
+    rm | unlink | tee) ;;
+    touch) kw_short=drt kw_longs="--date --reference --time" ;;
+    truncate) kw_short=sr kw_longs="--size --reference" ;;
+    chmod) kw_longs="--reference" ;;
+    mv | ln) kw_short=tS kw_longs="--target-directory --suffix" ;;
+    cp) kw_short=tS kw_longs="--target-directory --suffix --no-preserve --sparse" ;;
+    install) kw_short=tSmog kw_longs="--target-directory --suffix --mode --owner --group --strip-program" ;;
+    sed) kw_short=efl kw_longs="--expression --file --line-length" ;;
+    dd)
+      for (( kw_i = $2; kw_i < ${#KW_W[@]}; kw_i++ )); do
+        [[ "${KW_W[kw_i]}" != of=* ]] || kw_path "${KW_W[kw_i]#of=}"
+      done
+      return 0 ;;
+    *) return 0 ;;
+  esac
+  for (( kw_i = $2; kw_i < ${#KW_W[@]}; kw_i++ )); do
+    kw_w=${KW_W[kw_i]}
+    if (( kw_end )) || [[ "$kw_w" != -?* ]]; then kw_ops+=("$kw_w"); continue; fi
+    if [[ "$kw_w" == -- ]]; then kw_end=1; continue; fi
+    # chmod -x is a mode and not an option, so no operand is left to stand for the mode.
+    if [[ "$kw_cmd" == chmod && "$kw_w" == -[rwxXstugo0-7,+=]* ]]; then kw_mode=1; continue; fi
+    kw_c="" kw_val=""
+    if [[ "$kw_w" == --* ]]; then
+      kw_long=${kw_w%%=*}
+      [[ "$kw_cmd" != sed || "--in-place" != "$kw_long"* ]] || kw_inplace=1
+      [[ "$kw_cmd" != install || "--directory" != "$kw_long"* ]] || kw_dirs=1
+      [[ "$kw_cmd" != install || "$kw_long" != --strip ]] || continue
+      for kw_val in $kw_longs; do
+        [[ "$kw_val" == "$kw_long"* ]] || continue
+        kw_c=$kw_val; break
+      done
+      [[ -n "$kw_c" ]] || continue
+      if [[ "$kw_w" == *=* ]]; then kw_val=${kw_w#*=}; else kw_i=$(( kw_i + 1 )); kw_val=${KW_W[kw_i]-}; fi
+    else
+      for (( kw_k = 1; kw_k < ${#kw_w}; kw_k++ )); do
+        kw_c=${kw_w:kw_k:1}
+        [[ "$kw_cmd" != sed || "$kw_c" != i ]] || { kw_inplace=1; kw_c=""; break; }
+        [[ "$kw_cmd" != install || "$kw_c" != d ]] || kw_dirs=1
+        if [[ "$kw_short" == *"$kw_c"* ]]; then
+          kw_val=${kw_w:kw_k+1}
+          [[ -n "$kw_val" ]] || { kw_i=$(( kw_i + 1 )); kw_val=${KW_W[kw_i]-}; }
+          break
+        fi
+        kw_c=""
+      done
+    fi
+    case "$kw_cmd $kw_c" in
+      "mv t" | "cp t" | "ln t" | "install t" | *" --target-directory") kw_to+=("$kw_val") ;;
+      "sed e" | "sed f" | "sed --expression" | "sed --file") kw_script=1 ;;
+      "chmod --reference") kw_mode=1 ;;
+    esac
+  done
+  case "$kw_cmd" in
+    chmod) (( kw_mode )) || kw_ops=("${kw_ops[@]:1}") ;;
+    sed)
+      (( kw_inplace )) || return 0
+      (( kw_script )) || kw_ops=("${kw_ops[@]:1}") ;;
+    mv) kw_ops+=(${kw_to[@]+"${kw_to[@]}"}) ;;
+    cp | ln | install)
+      if (( ${#kw_to[@]} )); then kw_ops=("${kw_to[@]}")
+      elif (( kw_dirs )); then :
+      elif (( ${#kw_ops[@]} > 1 )); then kw_ops=("${kw_ops[-1]}")
+      elif [[ "$kw_cmd" == ln ]] && (( ${#kw_ops[@]} )); then
+        # With one operand, ln makes the link here, under the target's last name.
+        kw_w=${kw_ops[0]%/}; kw_ops=("${kw_w##*/}")
+      else return 0
+      fi ;;
+  esac
+  for kw_w in ${kw_ops[@]+"${kw_ops[@]}"}; do kw_path "$kw_w"; done
+}
+
+# kw_targets <cwd>: KW_PATHS and KW_NAMED, from the reading in KW_REC: what the redirections write and what R17's
+# commands change, each seen from the directory its command is in.
+kw_targets() {
+  local kw_r kw_h=0 kw_op kw_to kw_name kw_i
+  local -a kw_red=() kw_dirs=()
+  KW_DIR=$1 KW_PATHS=() KW_NAMED=() KW_W=()
+  for kw_r in "${KW_REC[@]}"; do
+    case "$kw_r" in
+      O) kw_dirs+=("$KW_DIR") ;;
+      E) if (( ${#kw_dirs[@]} )); then KW_DIR=${kw_dirs[-1]}; unset 'kw_dirs[-1]'; fi ;;
+      "C "*) kw_h=${kw_r#C } KW_W=() kw_red=() ;;
+      "W "*) KW_W+=("${kw_r#W }") ;;
+      "R "*) kw_red+=("${kw_r#R }") ;;
+      .)
+        for kw_to in ${kw_red[@]+"${kw_red[@]}"}; do
+          kw_op=${kw_to%% *} kw_to=${kw_to#* }
+          case "$kw_op" in
+            '>' | '>>' | '>|' | '&>' | '&>>') kw_path "$kw_to" ;;
+            '>&') [[ "$kw_to" == - || "$kw_to" =~ ^[0-9]+-?$ ]] || kw_path "$kw_to" ;;
+          esac
+        done
+        if [[ ! "$kw_h" =~ ^[0-9]+$ ]] || (( kw_h < 1 || kw_h > ${#KW_W[@]} )); then continue; fi
+        kw_name=${KW_W[kw_h - 1]##*/}
+        if [[ "$kw_name" != cd ]]; then kw_changed "$kw_name" "$kw_h"; continue; fi
+        for (( kw_i = kw_h; kw_i < ${#KW_W[@]}; kw_i++ )); do
+          [[ "${KW_W[kw_i]}" == -?* ]] || break
+        done
+        kw_to=${KW_W[kw_i]-"~"}
+        case "$kw_to" in
+          - | *'$'* | *'`'* | *'*'* | *'?'* | *'['* | *'{'*) KW_DIR="" ;;
+          \~ | \~/*) KW_DIR=$HOME${kw_to:1} ;;
+          "~"*) KW_DIR="" ;;
+          /*) KW_DIR=$kw_to ;;
+          *) [[ -z "$KW_DIR" ]] || KW_DIR+=/$kw_to ;;
+        esac ;;
+    esac
+  done
+}
+
+# kw_hook_rule <command> <its line count> <cwd>: 1, with KW_WHY, when the command is refused.
+kw_hook_rule() {
+  local kw_p kw_co kw_i kw_unread="" kw_rc=0
+  local -a kw_cos=() kw_blind=()
+  local -A kw_seen=()
+  KW_WHY=""
+  if ! kw_read "$1" "$2"; then
+    KW_WHY="the guard can't read this command for its check of the repo's hooks (awk failed, or its closing record is missing). Nothing that may change a file passes until it can: kit-info health, or give the user the command."
+    return 1
+  fi
+  kw_targets "$3"
+  (( ${#KW_PATHS[@]} )) || return 0
+  # One repo: the one the command starts in. Only a command from no repo (a workspace's root) goes by its paths.
+  if khf_checkout "$3"; then
+    kw_cos=("$KHF_CO")
+  else
+    for kw_p in "${KW_PATHS[@]}"; do
+      [[ -z "${kw_seen["${kw_p%/*}/"]-}" ]] || continue
+      kw_seen["${kw_p%/*}/"]=1
+      khf_checkout "$kw_p" || continue
+      [[ -n "${kw_seen["$KHF_CO"]-}" ]] || kw_cos+=("$KHF_CO")
+      kw_seen["$KHF_CO"]=1
+    done
+  fi
+  for kw_co in ${kw_cos[@]+"${kw_cos[@]}"}; do
+    khf_load "$kw_co" || { kw_unread=$KHF_WHY; kw_blind+=("$kw_co"); }
+  done
+  for kw_co in ${kw_blind[@]+"${kw_blind[@]}"}; do
+    for (( kw_i = 0; kw_i < ${#KW_PATHS[@]}; kw_i++ )); do
+      [[ "${KW_PATHS[kw_i]#"$kw_co"/}" == *hooks* || "${KW_NAMED[kw_i]#"$kw_co"/}" == *hooks* ]] || continue
+      KW_WHY="$kw_unread. Until it can, a change of a path that holds \"hooks\" isn't an agent's to make: give the user the command."
+      return 1
+    done
+  done
+  khf_match "${KW_PATHS[@]}" || kw_rc=$?
+  case "$kw_rc" in
+    1) return 0 ;;
+    0) KW_WHY="this command changes the repo's git hook or its hooks directory, which runs on every commit. Leave that to the user: give them the command and say why it's needed." ;;
+    *) KW_WHY="the guard can't tell whether this command changes the repo's git hook (realpath failed). Check with kit-info health, or give the user the command." ;;
   esac
   return 1
 }
