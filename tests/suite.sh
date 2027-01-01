@@ -194,6 +194,8 @@ ts_run() {
   # shellcheck disable=SC2154  # res is the caller's results directory
   local _ts_kind=$1 _ts_r="$res/$2" _ts_t0=$SECONDS _ts_since="" _ts_nap=0.1
   local _ts_in=0 _ts_free=0 _ts_turn=0 _ts_i _ts_s _ts_busy
+  # One per kind, in the suite's results: its files of this kind have waited long enough (R21).
+  local _ts_gave="$res/.ts-gave-up-$1"
   shift 2
   rm -f "$_ts_r.on" "$_ts_r.rc"
   if [[ "${TS_SHARED:-0}" == 1 ]] && ts__plain "$TS_DIR/turn" && ts__plain "$TS_DIR/gate" &&
@@ -209,14 +211,21 @@ ts_run() {
           if flock -n -s 9; then _ts_in=1; fi
           flock -u 8
         fi
-        if (( _ts_in )); then _ts_since=""
+        if (( _ts_in )); then
+          _ts_since=""
+          # What was waited for is gone, so the next such wait starts afresh (R20).
+          [[ ! -e "$_ts_gave" ]] || rm -f "$_ts_gave"
         else
           [[ -n "$_ts_since" ]] || _ts_since=$SECONDS
-          if (( SECONDS - _ts_since >= TS_WAIT_MAX )); then
+          if [[ -e "$_ts_gave" ]]; then _ts_free=1
+          elif (( SECONDS - _ts_since >= TS_WAIT_MAX )); then
             _ts_free=1
-            flock -u 8; flock -u 9
-            echo "# $1 waited $TS_WAIT_MAX s for others to finish: it runs beside them"
+            # noclobber: of the files that reach the limit together, one says it.
+            if ( set -C; : > "$_ts_gave" ) 2>/dev/null; then
+              echo "# $1 waited $TS_WAIT_MAX s for others to finish: it runs beside them"
+            fi
           fi
+          if (( _ts_free )); then flock -u 8; flock -u 9; fi
         fi
       fi
       if (( _ts_in || _ts_free )); then
