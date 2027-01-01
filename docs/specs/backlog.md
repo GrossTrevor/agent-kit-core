@@ -3694,3 +3694,19 @@ On a branch that doesn't hold the spec, `kit-status decision add` starts a new `
 - **Revisit when:** none
 
 `eq` in `tests/lib.sh` overwrites `$out` when it fails, so the later checks of the same case read the wrong text, and a failure can hide the next ones or make false ones. `tests/test-suite-run-0-10-0.sh` has its own `eq` for that reason. The fix (a local, or saving and restoring `$out`) is an edit to a locked file, so it's the user's. Found by core-suite-speed's T2 test-writer.
+
+### B-430: suite-run's no-TEST_JOBS case depends on which file starts first
+- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2027-01-01
+- **Source:** core-suite-speed T2
+- **Revisit when:** none
+
+In `tests/test-suite-run-0-10-0.sh`, the case "no TEST_JOBS" catches a default of 1 only sometimes (2 of 5 tries): which file starts first depends on the times left by the run before it. It should delete `times.tsv` first. Correct code never failed it, so it can only miss a fault. The file is locked, so the fix is the user's or goes in a new test file. Found by core-suite-speed's T2 implementer.
+
+### B-431: A bash older than 4.3 runs the core suite one file at a time
+- **Kind:** limit · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2027-01-01
+- **Source:** core-suite-speed T2
+- **Revisit when:** none
+
+With a bash older than 4.3, `tests/run.sh` runs the suite one file at a time once core-suite-speed's patch is in, because that bash has no `wait -n`. Before, it started every file at once there although `jobs` was 1, so the suite gets slower on such a machine (macOS's own bash 3.2, for one). That bash also still stops at `mapfile` when shellcheck is on PATH, as today. Reasoned and simulated, never run on an old bash.
