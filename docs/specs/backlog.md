@@ -3718,3 +3718,11 @@ With a bash older than 4.3, `tests/run.sh` runs the suite one file at a time onc
 - **Revisit when:** none
 
 After core-suite-speed's T3.4, `kit-status --check` on a fixture of 3 specs still makes 82 git and 147 jq calls. What repeats is outside `view_json`, which T3.4 was limited to: `lib/status/check.sh`'s own calls, `phase_rank`'s jq (12 times) and `ship_elsewhere`. `kc__config_paths` (`lib/common.sh`) also asks `main_root` once for each missing `REPO_CONFIG` file, about 3 ms in all. And `hawthorne questions` reads `plan.md` in three separate groups. Numbers from T3.4's implementer. Only worth doing if `--check` feels slow: a stale answer there is worse than a slow one.
+
+### B-433: After a 20-minute wait, one more file can run beside healthy ones
+- **Kind:** limit · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2027-01-01
+- **Source:** core-suite-speed review A
+- **Revisit when:** none
+
+After an "alone" test file, or an ordinary one, has given up its 20-minute wait for a hung file, the suite keeps a marker for that kind until a file of that kind next gets the gate (`ts_run`, `tests/suite.sh`). If the hung file has ended by then but healthy files hold the gate at that moment, the next file of that kind runs beside them at once. The likeliest case is the second or third "alone" file after the first gave up, and the cost is a measuring test that may fail on a busy machine, never a false pass. It takes a file hung for 20 minutes first. Closing it needs to know who holds the gate. Found in core-suite-speed's fix round for review A.
