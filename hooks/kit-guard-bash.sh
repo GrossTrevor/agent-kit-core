@@ -28,9 +28,10 @@ CORE_HOME=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd) || k
 . "$CORE_HOME/lib/common.sh"     || kh_refuse "lib/common.sh didn't load"
 . "$CORE_HOME/lib/kit-common.sh" || kh_refuse "lib/kit-common.sh didn't load"
 . "$CORE_HOME/lib/kit-rules.sh"  || kh_refuse "lib/kit-rules.sh didn't load"
-# An empty file sources without error, so the function is asked for too.
-{ . "$CORE_HOME/lib/kit-words.sh" && declare -F kw_commit_rule >/dev/null; } || kh_refuse "lib/kit-words.sh didn't load"
-{ . "$CORE_HOME/lib/kit-hookfile.sh" && declare -F khf_match >/dev/null; } || kh_refuse "lib/kit-hookfile.sh didn't load"
+# A cut-off or empty file can source without error, and a missing function reads as "no" in an if. So each library's
+# last function is asked for too.
+{ . "$CORE_HOME/lib/kit-words.sh" && declare -F kw_hook_rule >/dev/null; } || kh_refuse "lib/kit-words.sh didn't load"
+{ . "$CORE_HOME/lib/kit-hookfile.sh" && declare -F khf_file >/dev/null; } || kh_refuse "lib/kit-hookfile.sh didn't load"
 kh_adapter_ok || kh_refuse "$KH_WHY"
 
 cmd=$(jq -r '.tool_input.command // empty' <<<"$input" 2>/dev/null) || kh_refuse "the hook payload isn't JSON"

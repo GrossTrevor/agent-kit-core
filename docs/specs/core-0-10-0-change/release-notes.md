@@ -57,8 +57,9 @@ or lead has followed the new spec and planner texts.
 From `git diff --name-only main HEAD -- tests/`:
 
 - New: `tests/test-change-check-0-10-0.sh`, `tests/test-change-check-prop-0-10-0.sh`,
-  `tests/test-change-texts-0-10-0.sh`, `tests/test-commit-guard-0-10-0.sh`, `tests/test-commit-guard-prop-0-10-0.sh`,
-  `tests/test-hook-edit-guard-0-10-0.sh` and `tests/test-hook-write-guard-0-10-0.sh`.
+  `tests/test-change-review-r1-0-10-0.sh`, `tests/test-change-texts-0-10-0.sh`, `tests/test-commit-guard-0-10-0.sh`,
+  `tests/test-commit-guard-prop-0-10-0.sh`, `tests/test-hook-edit-guard-0-10-0.sh` and
+  `tests/test-hook-write-guard-0-10-0.sh`.
 - The user's locked edits (commit `b22309f`, D-3): `tests/test-kit-info-skill-names.sh` and
   `tests/test-kit-info-skill-names-exact.sh` (B-401), and `tests/fixtures/render-0.4.0.sha256`, with the sums of the
   changed texts.
@@ -70,8 +71,15 @@ No mock changed.
 The commit rule doesn't see:
 - A commit in a command substitution inside double quotes, behind `xargs`, `find -exec` or `env -S`, or in a heredoc fed
   to a shell (D-4).
+- A skip flag written as `$'\x2dn'` or made by brace expansion.
+
+The commit rule wrongly refuses:
+- A commit on a line after `a[1<<2]=5` or `$[1 << 3]`: the `<<` is read as a heredoc, so the command seems never to end.
 
 Both shell rules don't see:
+- A command in `coproc NAME { ...; }`.
+- A command behind `env -f <file>`, an option of the uutils `env`.
+- A `git config <key>` followed by an option, which git reads as the value.
 - A skip or a hook change through a script, a git alias, a variable, another program or a second level of quoting.
 - A command behind a wrapper the reader doesn't know, such as `doas`. It knows `env`, `sudo`, `timeout`, `nice`, `time`,
   `stdbuf`, `ionice`, `exec`, `command`, `builtin`, `nohup` and `setsid`.
@@ -85,6 +93,11 @@ The rules for the hook file:
   `sudo -D` aren't read. After a `cd` that can't be resolved (`cd "$(...)"`), a relative path passes.
 - From one repo, a shell command on another repo's hook passes. An edit of it is asked about, also when that other repo
   doesn't have the kit.
+- From a linked worktree, a shell command on the main checkout's hook, by its path, passes too. An edit of it is asked
+  about.
+- `<>` on a hook, `cp --parents <hook> .` and `chmod <hook> -- -x` pass.
+- After `cd -P` or `set -P` in a command, relative `cd`s aren't shortened, so hundreds of them can run the guard long
+  enough to be refused.
 - A `>` inside `[[ ]]` or `(( ))` is read as a redirection. The command is refused wrongly only when the next word is a
   hook's path.
 - A submodule's hooks, reached from the superproject by their path under `.git/modules/`, aren't covered.
@@ -99,6 +112,7 @@ The rules for the hook file:
 - The shell rules don't cover skipping the hooks of `git push`, `merge` and other commands.
 
 Elsewhere:
+- "git can't say where the hooks are" also shows beside a dead `.git` file, where `core.hooksPath` isn't the cause.
 - The test guard, as on 0.9.1, sees no repo when git fails at everything or when `GIT_DIR` or `GIT_WORK_TREE` point
   elsewhere, and then lets a locked test through. Only the hook answers were hardened.
 - The change check: when `lib/plan-change.sh` doesn't load, every spec says that the check didn't run. Text before the

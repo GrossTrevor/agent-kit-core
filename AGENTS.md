@@ -64,6 +64,9 @@ built-in rule lists and the matching.
 - **A question never stands in for a refusal.** The test guard only notes that a file is a hook, runs every check it
   has, and asks where it would otherwise pass (`kh_pass`). It asks `lib/kit-hookfile.sh` before it looks for a work
   tree, because `.git/hooks` is in none.
+- **A guard's load check asks for the library's last function** (`kw_hook_rule`, `khf_file`). A cut-off file sources
+  without error, and a missing function reads as "no" in an `if`, so a check on an earlier one lets calls through. A new
+  function goes above it.
 - **`khf_load` unsets git's own variables** before asking git, or `GIT_DIR` would make it answer for another repo.
 - **`KW_AWK` takes runs of plain characters, never one at a time** into an array element: a 1 MB quoted message took a
   prototype 31 s.

@@ -12,7 +12,8 @@
 #
 # One awk pass cuts the command into simple commands as the shell does, and reads the script of `bash -c` or `eval` once
 # more. Its records, one a line, in KW_REC:
-#   O, E         a ( ) group, $( ), backticks or a bash -c script opens and ends: a cd inside ends with it
+#   O, E         a ( ) group, $( ), backticks or a bash -c script opens and ends: a cd inside ends with it. The ) of
+#                a case arm closes none of them, and the script of eval opens none.
 #   C <h>        a simple command; its <h>th word is the command word, behind assignments, keywords and wrappers
 #                (one past the last word when there is none). Its words and redirections follow.
 #   W <word>     a word, unquoted and unexpanded: $(...) and ${...} are a $, a newline is \002, and a word over 4096
@@ -32,7 +33,7 @@ function join(A, lo, hi,    mid) {
 # Text for the word of frame k, which is its code frame or, inside ${ }, nowhere.
 function add(k, s,    o) { o = own[k]; if (o) { pc[o, ++np[o]] = s; has[o] = 1 } }
 function mark(k,    o) { o = own[k]; if (o) { has[o] = 1; qd[o] = 1 } }
-function push(k, type) {
+function push(k, type, bare) {
   ft[k + 1] = type
   qt[k + 1] = qt[k] || type == "d"
   dqp[k + 1] = ft[k] == "d" || (ft[k] == "p" && dqp[k])
@@ -40,8 +41,32 @@ function push(k, type) {
     own[k + 1] = k + 1
     np[k + 1] = has[k + 1] = qd[k + 1] = nw[k + 1] = nr[k + 1] = gd[k + 1] = ag[k + 1] = ar[k + 1] = 0
     redir[k + 1] = ""
-    if (!qt[k + 1]) print "O"
+    cs[k + 1] = 0; ks[k + 1] = 1
+    if (!qt[k + 1] && !bare) print "O"
   } else own[k + 1] = type == "p" ? 0 : own[k]
+}
+# Where frame c stands in its innermost case: 1 before the subject, 2 before "in", 3 where a pattern or esac may
+# stand, 4 in a pattern, 5 in the commands of an arm. 0 with no case open.
+function arm(c) { return cs[c] ? st[c, cs[c]] : 0 }
+# A ) ends a pattern, and not a group or a substitution, only while one is being read.
+function in_pattern(c) { return (arm(c) == 3 || arm(c) == 4) && gd[c] == cg[c, cs[c]] }
+# case and esac are reserved only where a command may start (ks): an argument, or a quoted word, is neither.
+function reserved(c, w, quoted,    s) {
+  s = arm(c)
+  if (s == 1) st[c, cs[c]] = 2
+  else if (s == 2) {
+    if (w == "in" && !quoted) st[c, cs[c]] = 3
+    else { cs[c]--; ks[c] = 0 }
+  } else if (s == 3 && w == "esac" && !quoted) { cs[c]--; ks[c] = 1 }
+  else if (s == 3) st[c, cs[c]] = 4
+  else if (s != 4 && ks[c]) {
+    if (ks[c] == 2) ks[c] = 1
+    else if (quoted) ks[c] = 0
+    else if (w == "function") ks[c] = 2
+    else if (w == "case" && !ag[c]) { st[c, ++cs[c]] = 1; cg[c, cs[c]] = gd[c]; ks[c] = 0 }
+    else if (w == "esac" && s) cs[c]--
+    else if (!(w in keyword) && w != "fi" && w != "done" && w != "time") ks[c] = 0
+  }
 }
 function word_end(c, base,    w, A, i, n) {
   if (!has[c]) return
@@ -52,8 +77,8 @@ function word_end(c, base,    w, A, i, n) {
     i = ++hn[base]
     hdel[base, i] = w; hstrip[base, i] = redir[c] == "<<-"; hq[base, i] = qd[c]
   }
-  if (redir[c] != "") { ro[c, ++nr[c]] = redir[c]; rw[c, nr[c]] = w; redir[c] = "" }
-  else cw[c, ++nw[c]] = w
+  if (redir[c] != "") { ro[c, ++nr[c]] = redir[c]; rw[c, nr[c]] = w; redir[c] = ""; ks[c] = 0 }
+  else { cw[c, ++nw[c]] = w; reserved(c, w, qd[c]) }
   np[c] = has[c] = qd[c] = 0
 }
 function cmd_end(c, base, level) {
@@ -61,6 +86,7 @@ function cmd_end(c, base, level) {
   redir[c] = ""
   if ((nw[c] || nr[c]) && !qt[c]) command(c, level)
   nw[c] = nr[c] = 0
+  ks[c] = 1
 }
 function out(w) {
   if (length(w) > 4096) return "$"
@@ -105,6 +131,15 @@ function commit(W, i, n,    w, k, l, ch) {
     }
   }
 }
+function is_sub(s) { return s == "set" || s == "unset" || s == "get" || s == "list" || s == "edit" || s == "remove-section" || s == "rename-section" }
+# Whether git config takes the next word for this option: -f or -t at the end of a group of short ones, or a start of a
+# long one that takes a value. git refuses --f, --fi and --b as ambiguous, so they take nothing.
+function config_value(w,    k, len) {
+  if (w ~ /^--/) return length(w) > 2 && w != "--f" && w != "--fi" && w != "--b" && index(" --file --blob --type --default --comment --value ", " " w) > 0
+  len = length(w)
+  for (k = 2; k <= len; k++) if (index("ft", substr(w, k, 1))) return k == len
+  return 0
+}
 function config(W, i, n,    w, l, P, m, s, first, rd, wr, sec, dd) {
   for (; i <= n; i++) {
     w = W[i]
@@ -116,11 +151,13 @@ function config(W, i, n,    w, l, P, m, s, first, rd, wr, sec, dd) {
       else if (l == "--add" || l == "--replace-all" || (length(l) >= 4 && index("--unset-all", l) == 1)) wr = 1
       else if (length(l) >= 5 && (index("--remove-section", l) == 1 || index("--rename-section", l) == 1)) sec = 1
       else if (l == w && (w == "-f" || w == "--file" || w == "--blob" || w == "--type" || w == "--default" || w == "--comment" || w == "--value")) i++
+      # Behind the key, git reads an option as a value, so there these forms take nothing from the words to check.
+      else if ((!m || (m == 1 && is_sub(P[1]))) && config_value(w)) i++
     } else P[++m] = w
   }
   first = 1
   s = P[1]
-  if (s == "set" || s == "unset" || s == "get" || s == "list" || s == "edit" || s == "remove-section" || s == "rename-section") first = 2
+  if (is_sub(s)) first = 2
   else s = ""
   if (sec || s == "remove-section" || s == "rename-section") {
     for (i = first; i <= m; i++) if (tolower(P[i]) == "core") found(2)
@@ -151,7 +188,8 @@ function head(W, n,    i, w, b, l, k, len) {
     while (i < n && W[i + 1] ~ /^-/) {
       w = W[++i]
       if (w == "--") break
-      if (w ~ /^--/) { if (index(longv[b], " " w " ")) i++; continue }
+      # These tools take any unambiguous start of a long option. sudo refuses the four that are left out.
+      if (w ~ /^--/) { if (index(longv[b], " " w) && !(b == "sudo" && w ~ /^--(p|pr|r|h)$/)) i++; continue }
       len = length(w)
       for (k = 2; k <= len; k++) if (index(shorts[b], substr(w, k, 1))) { if (k == len) i++; break }
     }
@@ -175,7 +213,8 @@ function command(c, level,    W, n, i, h, b, w, k, len, has_c, skip, A, m) {
     for (i = h + 1; i <= n; i++) assignment(W[i])
   } else if (level == 0 && b == "eval") {
     for (i = h + (W[h + 1] == "--" ? 2 : 1); i <= n; i++) { if (m) A[++m] = " "; A[++m] = W[i] }
-    nested(join(A, 1, m))
+    # eval runs in this shell, so a cd in it lasts: no O and E around it.
+    nested(join(A, 1, m), 1)
   } else if (level == 0 && (b == "bash" || b == "sh" || b == "dash" || b == "zsh" || b == "ksh")) {
     for (i = h + 1; i <= n && W[i] ~ /^[-+]./; i++) {
       w = W[i]
@@ -196,18 +235,18 @@ function command(c, level,    W, n, i, h, b, w, k, len, has_c, skip, A, m) {
     }
   }
 }
-function nested(text,    A, i, n) {
+function nested(text, bare,    A, i, n) {
   n = split(text, A, "\n")
   for (i = 1; i <= n; i++) src[1000000, i] = A[i]
   lines[1000000] = n
-  reading(1000000, 1)
+  reading(1000000, 1, bare)
 }
-function reading(base, level,    li, line, R, T, m, n, i, t, u, c, f, d, x, body, cont, joined, h, op) {
+function reading(base, level, bare,    li, line, R, T, m, n, i, t, u, c, f, d, x, body, cont, joined, h, op) {
   hn[base] = 0
   h = 1
   d = base + 1
   ft[base] = ""; qt[base] = 0; dqp[base] = 0
-  push(base, "c")
+  push(base, "c", bare)
   for (li = 1; li <= lines[base]; li++) {
     line = src[base, li]
     if (body) {
@@ -277,7 +316,14 @@ function reading(base, level,    li, line, R, T, m, n, i, t, u, c, f, d, x, body
         if (f != "b") break
         while (i < n && T[i + 1] != "`") i++
       }
-      else if (t == ";" || t == "|") cmd_end(c, base, level)
+      else if (t == ";" || t == "|") {
+        cmd_end(c, base, level)
+        # ;; ;& and ;;& end an arm. The ;; of for ((;;)) does not.
+        if (t == ";" && arm(c) == 5 && !ag[c] && (T[i + 1] == ";" || T[i + 1] == "&")) {
+          st[c, cs[c]] = 3
+          if (T[++i] == ";" && T[i + 1] == "&") i++
+        }
+      }
       else if (t == "&") {
         if (T[i + 1] != ">") { cmd_end(c, base, level); continue }
         word_end(c, base)
@@ -310,13 +356,16 @@ function reading(base, level,    li, line, R, T, m, n, i, t, u, c, f, d, x, body
       }
       else if (t == "(") {
         cmd_end(c, base, level)
+        # The ( that may open a pattern opens no group.
+        if (arm(c) == 3) { st[c, cs[c]] = 4; continue }
         if (!ag[c] && T[i + 1] == "(") ag[c] = gd[c] + 1
         gd[c]++
         if (!qt[c]) print "O"
       }
       else if (t == ")") {
         cmd_end(c, base, level)
-        if (gd[c] > 0) {
+        if (in_pattern(c)) st[c, cs[c]] = 5
+        else if (gd[c] > 0) {
           if (--gd[c] < ag[c]) ag[c] = 0
           if (!qt[c]) print "E"
         } else if (f == "s") { if (!qt[c]) print "E"; d-- }
@@ -334,14 +383,14 @@ function reading(base, level,    li, line, R, T, m, n, i, t, u, c, f, d, x, body
   # bash runs a command whose heredoc never ends, so what was read before the cut is still checked.
   for (; d > base; d--) {
     f = ft[d]
-    if (f == "c" || f == "s" || f == "b") { cmd_end(d, base, level); if (!qt[d]) print "E" }
+    if (f == "c" || f == "s" || f == "b") { cmd_end(d, base, level); if (!qt[d] && !(bare && d == base + 1)) print "E" }
   }
 }
 BEGIN {
   split("if then elif else do while until ! { } coproc", A, " ")
   for (i in A) keyword[A[i]] = 1
   # The wrappers, with the letters of their options that take a value.
-  shorts["env"] = "uCS"; longv["env"] = " --unset --chdir --split-string "
+  shorts["env"] = "uCSa"; longv["env"] = " --unset --chdir --split-string --argv0 "
   shorts["sudo"] = "ugCDhpRrTtUac"; longv["sudo"] = " --user --group --prompt --close-from --chdir --host --role --type --other-user --command-timeout --chroot "
   shorts["timeout"] = "sk"; longv["timeout"] = " --signal --kill-after "
   shorts["nice"] = "n"; longv["nice"] = " --adjustment "
@@ -524,7 +573,7 @@ kw_changed() {
 # kw_targets <cwd>: KW_PATHS and KW_NAMED, from the reading in KW_REC: what the redirections write and what R17's
 # commands change, each seen from the directory its command is in.
 kw_targets() {
-  local kw_r kw_h=0 kw_op kw_to kw_name kw_i
+  local LC_ALL=C kw_r kw_h=0 kw_op kw_to kw_name kw_i kw_phys=0
   local -a kw_red=() kw_dirs=()
   KW_DIR=$1 KW_PATHS=() KW_NAMED=() KW_W=()
   for kw_r in "${KW_REC[@]}"; do
@@ -544,9 +593,14 @@ kw_targets() {
         done
         if [[ ! "$kw_h" =~ ^[0-9]+$ ]] || (( kw_h < 1 || kw_h > ${#KW_W[@]} )); then continue; fi
         kw_name=${KW_W[kw_h - 1]##*/}
+        if [[ "$kw_name" == set ]]; then
+          for kw_to in "${KW_W[@]:kw_h}"; do [[ "$kw_to" != -*P* && "$kw_to" != physical ]] || kw_phys=1; done
+          continue
+        fi
         if [[ "$kw_name" != cd ]]; then kw_changed "$kw_name" "$kw_h"; continue; fi
         for (( kw_i = kw_h; kw_i < ${#KW_W[@]}; kw_i++ )); do
           [[ "${KW_W[kw_i]}" == -?* ]] || break
+          [[ "${KW_W[kw_i]}" != *P* ]] || kw_phys=1
         done
         kw_to=${KW_W[kw_i]-"~"}
         case "$kw_to" in
@@ -555,7 +609,10 @@ kw_targets() {
           "~"*) KW_DIR="" ;;
           /*) KW_DIR=$kw_to ;;
           *) [[ -z "$KW_DIR" ]] || KW_DIR+=/$kw_to ;;
-        esac ;;
+        esac
+        # Kept short, or many cds cost more than their number. cd takes .. out as text, except when it is physical:
+        # from there on the links have to stay in, for realpath to follow.
+        if [[ -n "$KW_DIR" ]] && (( ! kw_phys )); then khf_lex "$KW_DIR"; KW_DIR=$KHF_LEX; fi ;;
     esac
   done
 }
@@ -563,8 +620,9 @@ kw_targets() {
 # kw_hook_rule <command> <its line count> <cwd>: 1, with KW_WHY, when the command is refused.
 kw_hook_rule() {
   local kw_p kw_co kw_i kw_unread="" kw_rc=0
-  local -a kw_cos=() kw_blind=()
+  local -a kw_cos=() kw_blind=() kw_real=()
   local -A kw_seen=()
+  local kw_cant="the guard can't tell whether this command changes the repo's git hook (realpath failed). Check with kit-info health, or give the user the command."
   KW_WHY=""
   if ! kw_read "$1" "$2"; then
     KW_WHY="the guard can't read this command for its check of the repo's hooks (awk failed, or its closing record is missing). Nothing that may change a file passes until it can: kit-info health, or give the user the command."
@@ -576,7 +634,14 @@ kw_hook_rule() {
   if khf_checkout "$3"; then
     kw_cos=("$KHF_CO")
   else
-    for kw_p in "${KW_PATHS[@]}"; do
+    # By the resolved paths too: a link beside the repos can lead into one.
+    while IFS= read -r -d '' kw_p; do kw_real+=("$kw_p"); done < <(realpath -m -z -- "${KW_PATHS[@]}" 2>/dev/null; printf 'realpath-exit=%s\0' "$?")
+    if (( ${#kw_real[@]} != ${#KW_PATHS[@]} + 1 )) || [[ "${kw_real[-1]}" != realpath-exit=0 ]]; then
+      KW_WHY=$kw_cant
+      return 1
+    fi
+    unset 'kw_real[-1]'
+    for kw_p in "${KW_PATHS[@]}" "${kw_real[@]}"; do
       [[ -z "${kw_seen["${kw_p%/*}/"]-}" ]] || continue
       kw_seen["${kw_p%/*}/"]=1
       khf_checkout "$kw_p" || continue
@@ -589,7 +654,8 @@ kw_hook_rule() {
   done
   for kw_co in ${kw_blind[@]+"${kw_blind[@]}"}; do
     for (( kw_i = 0; kw_i < ${#KW_PATHS[@]}; kw_i++ )); do
-      [[ "${KW_PATHS[kw_i]#"$kw_co"/}" == *hooks* || "${KW_NAMED[kw_i]#"$kw_co"/}" == *hooks* ]] || continue
+      kw_p=${kw_real[kw_i]-}
+      [[ "${KW_PATHS[kw_i]#"$kw_co"/}" == *hooks* || "${KW_NAMED[kw_i]#"$kw_co"/}" == *hooks* || "${kw_p#"$kw_co"/}" == *hooks* ]] || continue
       KW_WHY="$kw_unread. Until it can, a change of a path that holds \"hooks\" isn't an agent's to make: give the user the command."
       return 1
     done
@@ -598,7 +664,8 @@ kw_hook_rule() {
   case "$kw_rc" in
     1) return 0 ;;
     0) KW_WHY="this command changes the repo's git hook or its hooks directory, which runs on every commit. Leave that to the user: give them the command and say why it's needed." ;;
-    *) KW_WHY="the guard can't tell whether this command changes the repo's git hook (realpath failed). Check with kit-info health, or give the user the command." ;;
+    *) KW_WHY=$kw_cant ;;
   esac
   return 1
 }
+# kw_hook_rule stays the last function: hooks/kit-guard-bash.sh takes it as the sign that the whole file loaded.
