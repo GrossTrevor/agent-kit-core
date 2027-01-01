@@ -3581,3 +3581,20 @@ When `adapter.conf` exists but can't be read, `ka_load` (`lib/adapter.sh`) print
 - **Revisit when:** none
 
 `ka_load` matches blanks with `[[:space:]]` in the caller's locale. In UTF-8 an em space counts as a blank, and a line with an invalid byte can become a bad line; in the C locale neither happens. So one adapter can load in a terminal and be refused in a hook, or the reverse. Found by core-suite-speed's T3.2 test-writer, which pins today's behaviour in `tests/test-speed-same-adapter-0-10-0.sh`.
+
+### B-416: The shell guard refused a heredoc that only wrote a test file
+- **Kind:** kit-issue · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2027-01-01
+- **Versions:** core 0.9.1, web-agent-kit 2026.12.27
+- **Source:** core-suite-speed T3.4
+- **Revisit when:** none
+
+A test-writer's Bash call that wrote a whole test file as a heredoc was refused on 2027-01-01 as "puts the user's own Hawthorne or Moab command behind a scheduler or into an environment with CLAUDECODE cleared or set". By its account the test only runs `hawthorne questions` and never names CLAUDECODE; it has the words hawthorne, moab, probe and env near each other. Which of them matched wasn't found out, and the refused text wasn't kept. It cost one agent run (about 20 minutes). The workaround is the known one: write the file with the file tools. Guard of the installed release, web-agent-kit.
+
+### B-417: owner_branch keeps a failed answer for the process, and spec_cat reads a failed git as absent
+- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2027-01-01
+- **Source:** core-suite-speed T3.4
+- **Revisit when:** none
+
+`owner_branch` (`lib/status/store.sh`) keeps its answer in a file under `$CTX` for the whole process, a failed git or jq call included (status 2 with the fallback branch). A recorded branch that is deleted, or a git that failed once, is then answered from the file until a claim or a start clears it. It fails closed for writers, which refuse on 2. Also `spec_cat` takes a failed git as "not on the branch" and may read main's copy, so `sync` could import main's older plan (compare B-413). Both were read in the code by core-suite-speed's T3.4 test-writer and not reproduced: confirm with a run first.
