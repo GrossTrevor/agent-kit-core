@@ -1,7 +1,7 @@
 diff --git a/tests/run.sh b/tests/run.sh
 --- a/tests/run.sh
 +++ b/tests/run.sh
-@@ -3,52 +3,109 @@
+@@ -3,52 +3,112 @@
  # syncing the core (tools/sync-core.sh) and in its own checks. Prints node-test style totals.
  # TEST_JOBS: how many test files run at once (default: the machine's core count; 1 runs them one after another, as
  # before 0.4.0). Files that measure the machine itself run alone, after the rest (campaign core-0-4-0 D-5 A).
@@ -23,7 +23,7 @@ diff --git a/tests/run.sh b/tests/run.sh
 +# tests/suite.sh isn't a locked file: an exit in it must not end the suite with 0.
 +trap 'rc=$?; rm -rf "$res"; if (( ! ended && ! rc )); then echo "tests/run.sh stopped before its end" >&2; rc=2; fi; exit "$rc"' EXIT
 +# shellcheck source=tests/suite.sh
-+if ! . tests/suite.sh || ! declare -F ts_dir ts_fingerprint ts_record_read ts_record_write ts_order ts_times_write ts_slots_init ts_run >/dev/null; then
++if ! . tests/suite.sh || ! declare -F ts_dir ts_fingerprint ts_record_read ts_record_write ts_record_drop ts_order ts_times_write ts_slots_init ts_run >/dev/null; then
 +  echo "tests/suite.sh is missing or broken: nothing was run" >&2; exit 2
 +fi
 +ts_dir
@@ -127,6 +127,9 @@ diff --git a/tests/run.sh b/tests/run.sh
 +  if [[ -z "$fp" ]]; then echo "# not recorded: there is no fingerprint of this copy"
 +  elif ! ts_fingerprint . || [[ "$TS_FP" != "$fp" ]]; then echo "# not recorded: the files changed while the suite ran"
 +  elif ! ts_record_write "$fp" "$(cat VERSION)" "${#tests[@]}"; then echo "# not recorded: ${TS_WHY:-writing it failed}"; fi
++# core-check failing alone keeps the record: it also compares core.lock, which says nothing about these contents.
++elif (( fail > !checked )) && [[ -n "$fp" ]]; then
++  ts_record_drop "$fp" || echo "# the record of an earlier pass of these files stays: ${TS_WHY:-removing it failed}"
 +fi
 +totals
  (( fail == 0 ))

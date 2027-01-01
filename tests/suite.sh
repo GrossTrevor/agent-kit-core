@@ -110,6 +110,17 @@ ts_record_write() {
   return 1
 }
 
+# For a full run that failed: the next plain run mustn't skip on an older pass of the same contents.
+ts_record_drop() {
+  local _ts_f="${TS_DIR:-}/pass/$1"
+  TS_WHY=""
+  [[ -n "${TS_DIR:-}" && "$1" =~ ^[0-9a-f]{64}$ ]] || return 0
+  [[ -e "$_ts_f" || -L "$_ts_f" ]] || return 0
+  ts__ok "$TS_DIR" && ts__ok "$TS_DIR/pass" && rm -f "$_ts_f" 2>/dev/null && return 0
+  TS_WHY="can't remove $_ts_f"
+  return 1
+}
+
 ts__times_ok() {  # one bad line and the whole file counts as none
   local _ts_f="${TS_DIR:-}/times.tsv"
   [[ -n "${TS_DIR:-}" && -f "$_ts_f" && -O "$_ts_f" && -r "$_ts_f" ]] || return 1
