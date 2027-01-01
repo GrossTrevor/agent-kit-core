@@ -3565,3 +3565,19 @@ On 0.9.1 the shell guard took 88.8 s on one line of 100,000 unclosed `$(` follow
 - **Revisit when:** none
 
 `spec_cat` and `hw_spec_found` return the same status for "not there" and "git failed". When a change spec's file is not on disk and reading it from its ship branch or the base fails, the change check prints nothing instead of "didn't run" (`pc__live` in `lib/plan-change.sh`, R5 of core-0-10-0-change).
+
+### B-414: An unreadable adapter.conf loads as the defaults, and the guards' adapter check passes it
+- **Kind:** limit · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2027-01-01
+- **Source:** core-suite-speed T3.2
+- **Revisit when:** none
+
+When `adapter.conf` exists but can't be read, `ka_load` (`lib/adapter.sh`) prints bash's "Permission denied", returns 0 and leaves every key at its default, with `KA_FILE` set and `KA_BAD` empty. `kh_adapter_ok` (`lib/kit-common.sh`) refuses only an empty `KA_FILE` or a bad line, so it passes and the guards go on without the kit's own rules. AGENTS.md wants a guard to fail closed. Seen on 2027-01-01 in a scratch copy for the load and the two conditions; no guard hook was run on it. core-suite-speed keeps today's behaviour (R13, R26), and its `tests/test-speed-same-adapter-0-10-0.sh` pins the load's exit code and message, so the fix belongs in `kh_adapter_ok`, or needs that test edited.
+
+### B-415: An adapter reads differently by locale
+- **Kind:** idea · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2027-01-01
+- **Source:** core-suite-speed T3.2
+- **Revisit when:** none
+
+`ka_load` matches blanks with `[[:space:]]` in the caller's locale. In UTF-8 an em space counts as a blank, and a line with an invalid byte can become a bad line; in the C locale neither happens. So one adapter can load in a terminal and be refused in a hook, or the reverse. Found by core-suite-speed's T3.2 test-writer, which pins today's behaviour in `tests/test-speed-same-adapter-0-10-0.sh`.
