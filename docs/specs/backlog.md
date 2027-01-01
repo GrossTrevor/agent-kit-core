@@ -3678,3 +3678,19 @@ On a branch that doesn't hold the spec, `kit-status decision add` starts a new `
 - **Revisit when:** none
 
 `spec_exists_anywhere` (`lib/status/store.sh`) doesn't look at the base branch, and it returns git's 128 when only the base has the spec, where its callers expect 0 or 1. Left out of `tests/test-speed-same-lookups-0-10-0.sh`, so nothing pins it. Found by core-suite-speed's T3.4 test-writer.
+
+### B-428: The notifier's mkdir lock isn't exclusive with uutils coreutils
+- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2027-01-01
+- **Source:** core-suite-speed T2
+- **Revisit when:** none
+
+`mkdir` isn't exclusive in uutils coreutils 0.10.0, which Ubuntu now ships: with three callers racing for one name, two or more succeeded in 95 of 200 rounds (2027-01-01, this machine), and a file made under `set -C` in 0 of 200. `lib/notify.sh` (about line 79) takes its lock with `mkdir`, so two notifiers can both hold it and a push could go out twice; that effect wasn't reproduced. Use `kc_lock_try` (`lib/common.sh`) or the same `set -C` form. `kc_lock_try`, and so the locks of `kit-status` and `hawthorne`, already use `set -C`. Kits and other repos on such a machine should be checked for `mkdir` locks too. Found by core-suite-speed's T2 test-writer.
+
+### B-429: eq in tests/lib.sh overwrites $out when it fails
+- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2027-01-01
+- **Source:** core-suite-speed T2
+- **Revisit when:** none
+
+`eq` in `tests/lib.sh` overwrites `$out` when it fails, so the later checks of the same case read the wrong text, and a failure can hide the next ones or make false ones. `tests/test-suite-run-0-10-0.sh` has its own `eq` for that reason. The fix (a local, or saving and restoring `$out`) is an edit to a locked file, so it's the user's. Found by core-suite-speed's T2 test-writer.
