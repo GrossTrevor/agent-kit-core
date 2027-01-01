@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 # PreToolUse hook (Edit|Write|MultiEdit), kit-enabled checkouts only:
+#  - git hooks (lib/kit-hookfile.sh): ask the user, and refuse in a run. The question comes only where the edit would
+#    otherwise pass or ask, never in place of a refusal, and no override skips it.
 #  - vendored paths (VENDORED_PATHS): ask the user before editing
 #  - existing tests on the base branch (and snapshots, TLA+ configs): blocked; new tests are fine. PROTECTED_TESTS
 #    replaces the built-in and the kit's globs; kit_test_globs adds to either (a crash there refuses every edit).
@@ -23,6 +25,7 @@ CORE_HOME=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd) || k
 . "$CORE_HOME/lib/common.sh"     || kh_refuse "lib/common.sh didn't load"
 . "$CORE_HOME/lib/kit-common.sh" || kh_refuse "lib/kit-common.sh didn't load"
 . "$CORE_HOME/lib/kit-rules.sh"  || kh_refuse "lib/kit-rules.sh didn't load"
+. "$CORE_HOME/lib/kit-hookfile.sh" || kh_refuse "lib/kit-hookfile.sh didn't load"
 kh_adapter_ok || kh_refuse "$KH_WHY"
 
 file=$(jq -r '.tool_input.file_path // empty' <<<"$input" 2>/dev/null) || kh_refuse "the hook payload isn't JSON"
@@ -40,10 +43,30 @@ if [[ -n "$tdir" ]]; then
   fi
 fi
 
-root=$(hook_root "$file" "$cwd"); [[ -n "$root" ]] || exit 0
+# Asked this early because .git/hooks is in no work tree, so the scope below would let it through.
+khf_file "$cwd" "$file"
+case $? in
+  0) is_hook=1 ;;
+  1) is_hook=0 ;;
+  *) kh_refuse "${KHF_WHY:-lib/kit-hookfile.sh gave no answer}" ;;
+esac
+# kh_pass: the only way out for an edit that nothing below refuses.
+kh_pass() {
+  (( is_hook )) || exit 0
+  if [[ -n "${HAWTHORNE_APPROVED:-}" ]]; then
+    echo "Blocked: $file is a git hook, and a run doesn't change one: nobody is there to approve it." >&2
+    exit 2
+  fi
+  jq -n --arg r "$file is a git hook: it runs the repo's checks on a commit. Approve only if the user wants it changed." \
+    '{hookSpecificOutput: {hookEventName: "PreToolUse", permissionDecision: "ask", permissionDecisionReason: $r}}' \
+    || kh_refuse "jq couldn't write the question about $file"
+  exit 0
+}
+
+root=$(hook_root "$file" "$cwd"); [[ -n "$root" ]] || kh_pass
 # The nearest directory that exists: a new file may sit in a directory that isn't there yet.
 sdir=$(dirname "$file"); while [[ ! -d "$sdir" && "$sdir" != / ]]; do sdir=$(dirname "$sdir"); done
-kit_scope "$sdir" || exit 0
+kit_scope "$sdir" || kh_pass
 # Which copy of each config file to read (kit_config_file), asked once here so every later read finds it cached.
 kc_trust_prime "$KS_CFG" || kh_refuse "$KC_TRUST_WHY"
 [[ "$KS_ROOT" == "$KS_CFG" ]] || kc_trust_prime "$KS_ROOT" || kh_refuse "$KC_TRUST_WHY"
@@ -55,14 +78,15 @@ kit_test_globs_for "$root" || kh_refuse "${KC_TGLOBS_BAD[$root]}"
 kit_vendored "$root" "$rel" "$KS_CFG"; vrc=$?
 (( vrc != 2 )) || kh_refuse "VENDORED_PATHS can't be read: kit_config_file refused the config"
 if (( vrc == 0 )); then
+  (( ! is_hook )) || kh_pass
   jq -n --arg r "$rel is vendored third-party code (VENDORED_PATHS). Changes belong upstream. Approve only if the user wants a local patch." \
     '{hookSpecificOutput: {hookEventName: "PreToolUse", permissionDecision: "ask", permissionDecisionReason: $r}}'
   exit 0
 fi
-kit_test_edits_allowed "$root" && exit 0
-[[ "$KS_ROOT" != "$root" ]] && kit_test_edits_allowed "$KS_ROOT" && exit 0
-[[ "$KS_CFG" != "$root" ]] && kit_test_edits_allowed "$KS_CFG" && exit 0
-kit_protected_test "$root" "$rel" "$KS_CFG" || exit 0
+kit_test_edits_allowed "$root" && kh_pass
+[[ "$KS_ROOT" != "$root" ]] && kit_test_edits_allowed "$KS_ROOT" && kh_pass
+[[ "$KS_CFG" != "$root" ]] && kit_test_edits_allowed "$KS_CFG" && kh_pass
+kit_protected_test "$root" "$rel" "$KS_CFG" || kh_pass
 
 # kt_no <why>: a bounded file's refusal.
 kt_no() {
@@ -184,7 +208,7 @@ if git -C "$root" cat-file -e "$base:$rel" 2>/dev/null; then
     if [[ -n "$pin" ]] && . "$CORE_HOME/lib/plan-pins.sh" 2>/dev/null && pp_pinned_ok "$pin"; then
       bound=$(pp_pinned_bound "$pin" 2>/dev/null) || kt_no "This run's pinned.json can't be read, or a sum lines: row in it names no usable source"
       [[ -z "$bound" ]] || kt_bounded
-      exit 0
+      kh_pass
     fi
     hint="" unpinned="It isn't pinned for this run: plan.md's ## Pinned locked edits names the files a run may change."
   fi
@@ -195,4 +219,4 @@ if git -C "$root" cat-file -e "$base:$rel" 2>/dev/null; then
   } >&2
   exit 2
 fi
-exit 0
+kh_pass
