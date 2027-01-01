@@ -3710,3 +3710,11 @@ In `tests/test-suite-run-0-10-0.sh`, the case "no TEST_JOBS" catches a default o
 - **Revisit when:** none
 
 With a bash older than 4.3, `tests/run.sh` runs the suite one file at a time once core-suite-speed's patch is in, because that bash has no `wait -n`. Before, it started every file at once there although `jobs` was 1, so the suite gets slower on such a machine (macOS's own bash 3.2, for one). That bash also still stops at `mapfile` when shellcheck is on PATH, as today. Reasoned and simulated, never run on an old bash.
+
+### B-432: kit-status --check still repeats lookups outside view_json
+- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2027-01-01
+- **Source:** core-suite-speed T3.4
+- **Revisit when:** none
+
+After core-suite-speed's T3.4, `kit-status --check` on a fixture of 3 specs still makes 82 git and 147 jq calls. What repeats is outside `view_json`, which T3.4 was limited to: `lib/status/check.sh`'s own calls, `phase_rank`'s jq (12 times) and `ship_elsewhere`. `kc__config_paths` (`lib/common.sh`) also asks `main_root` once for each missing `REPO_CONFIG` file, about 3 ms in all. And `hawthorne questions` reads `plan.md` in three separate groups. Numbers from T3.4's implementer. Only worth doing if `--check` feels slow: a stale answer there is worse than a slow one.
