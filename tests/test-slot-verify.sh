@@ -61,6 +61,7 @@ MW_MODE="$WORK/mw-mode"
 {
   printf '#!/usr/bin/env bash\nDOCKER_LOG=%q\nSEQ=%q\n' "$DOCKER_LOG" "$SEQ"
   cat <<'EOF'
+[[ "${1:-}" != version ]] || { echo 99.0.2; exit 0; }
 args=() prev="" f=""
 for a in "$@"; do
   if [[ "$prev" == -f ]]; then f=$a; args+=(F); else args+=("$a"); fi
