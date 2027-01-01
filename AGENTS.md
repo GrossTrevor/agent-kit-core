@@ -52,6 +52,22 @@ snapshot and `.env` rules), `kit-guard-tests.sh` (PreToolUse edits: protected te
 (Stop: the verify-stamp gate). `hooks/kit-hooks.json` is the registry the kit's installer and `kit-info health` read.
 `lib/kit-common.sh` holds checkout scope, changed source, the stamp and policy files; `lib/kit-rules.sh` holds the
 built-in rule lists and the matching.
+`lib/kit-words.sh` is the shell guard's word reader (one awk pass that cuts a command into words) with its two rules, and
+`lib/kit-hookfile.sh` says which paths are git hooks. Both guards ask the latter, so they can't disagree.
+- **Three rules guard the repo's hook** (core-0-10-0-change), in kit-enabled checkouts: a commit that skips the hooks or
+  a change of `core.hooksPath` is refused; an edit of a hook file asks, and a run refuses it; a shell command on R17's
+  list that changes one is refused. No `allow-commands` line or `.agent/allow-test-edits` lifts them.
+- **Their limits are by design (D-2).** The shell rules read command text: a script, an alias, a variable, another
+  program, a second level of quoting, a commit in a `$( )` inside double quotes, or a path with a `$`, glob or brace
+  passes. R17's list is the whole promise for the hook file: another way of writing it is a known limit, not a finding.
+  `docs/specs/core-0-10-0-change/release-notes.md` lists them all.
+- **A question never stands in for a refusal.** The test guard only notes that a file is a hook, runs every check it
+  has, and asks where it would otherwise pass (`kh_pass`). It asks `lib/kit-hookfile.sh` before it looks for a work
+  tree, because `.git/hooks` is in none.
+- **`khf_load` unsets git's own variables** before asking git, or `GIT_DIR` would make it answer for another repo.
+- **`KW_AWK` takes runs of plain characters, never one at a time** into an array element: a 1 MB quoted message took a
+  prototype 31 s.
+- **`--git-path hooks` gives `./` for an empty `core.hooksPath`,** which is "can't tell": every edit is then refused.
 - **Fail-closed.** A broken rule or policy line, or a hook that can't run, refuses; it never allows.
 - **Kits only add.** The built-in lists always apply; adapter keys and policy files append to them and nothing
   removes, narrows or switches one off.
@@ -85,6 +101,10 @@ starts from `view_json`, so screens, checks and reports can't disagree.
   `spec_cat` reads the live copy and `dec_write_guard` refuses a write that would fork it.
 - **`decision add` files into the branch that's checked out.** Campaign briefs belong on main: after filing spec
   briefs on a ship branch, switch back to main before filing a campaign brief.
+- **A change spec** (`**Type:** change`, `## Stays the same`, `## Tests this changes`; its first task only writes tests)
+  gets notes from `lib/plan-change.sh` in `--check` and `hawthorne questions`, never a refusal or another exit code
+  (B-402). `check.sh` and `hawthorne/run.sh` source it by their own path, and a load that fails costs only its notes,
+  never `next` or `task`. Its known limit: a file pinned to any task satisfies the pinned-row note.
 - **`--check` reads a review's line 1 as `^approve`.** A reviewer briefed by hand still writes the reviewer agent's
   verdict words (`approve`, `fix-needed`, `spec-question`; `agents/reviewer.md`), or `--check` reports a mismatch.
 - **`route` (`route.sh`) only reads** and takes its words from `view_json`, `lib/owner.sh` and the Moab view; state it
