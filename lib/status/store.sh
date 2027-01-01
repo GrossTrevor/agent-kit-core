@@ -5,6 +5,8 @@
 
 PHASES=(drafting approved planned in-progress review verified handoff pr-open merged deployed closed)
 CTX=""; LOCKED=""
+# view_json's answers about one spec (spec_where). Emptied here, so a caller's variable of the name is never believed.
+_vj_slug="" _vj_branch="" _vj_else="" _vj_unsure=""
 cleanup() { [[ -n "$LOCKED" ]] && kc_lock_release "$LOCKED"; [[ -n "$CTX" ]] && rm -rf "$CTX"; return 0; }
 trap cleanup EXIT
 
@@ -12,7 +14,6 @@ die() { printf 'kit-status: %s\n' "$*" >&2; exit 2; }
 say_err() { printf 'kit-status: %s\n' "$*" >&2; }
 
 status_env() {  # sets ROOT, MAIN, SPECS_DIR, STATUS_DIR, PREFIX; prints why and fails when the kit isn't on here
-  ka_load
   if kc_multi; then
     ROOT=$(kc_find_root "$PWD") || { say_err "this isn't inside a kit-enabled workspace (no $(ka_get ENABLE_MARKER) above here) — $(ka_get ENABLE_HINT)"; return 1; }
   else
@@ -124,7 +125,12 @@ has_branch() {
   while IFS= read -r r; do git -C "$r" rev-parse --verify -q "refs/heads/$1" >/dev/null && return 0; done < <(kc_repos "$MAIN")
   return 1
 }
-current_branch() { if main_is_repo; then git -C "$MAIN" symbolic-ref --short -q HEAD || echo DETACHED; else echo workspace; fi; }
+current_branch() {  # the status is git's: 1 detached, above that it failed
+  local _cb_r
+  main_is_repo || { echo workspace; return 0; }
+  git -C "$MAIN" symbolic-ref --short -q HEAD && return 0
+  _cb_r=$?; echo DETACHED; return "$_cb_r"
+}
 # The branch that holds a spec: its owner's ship branch while that exists, else <prefix><slug>. Returns 2, having printed
 # that fallback, when the record or git can't be read: a reader may go on with it, a writer must not. Cached in a file,
 # not a variable, because view_json asks from subshells.
@@ -155,12 +161,16 @@ owner_branch() {
   return "$_ob_rc"
 }
 # For the spec's files: a squash-merged stage branch that lingers isn't in HEAD, so from merged on it no longer counts.
+# A status of 2 says jq couldn't tell the phase: the branch printed is still the one to read.
 spec_branch() {
-  local _sb_b; _sb_b=$(owner_branch "$1")
-  if [[ "$_sb_b" != "$PREFIX$1" ]] && jq -e '.phase | IN("merged", "deployed", "closed")' "$(status_file "$1")" >/dev/null 2>&1; then
-    _sb_b="$PREFIX$1"
+  [[ "$1" != "$_vj_slug" ]] || { printf '%s\n' "$_vj_branch"; return 0; }
+  local _sb_b _sb_r=0; _sb_b=$(owner_branch "$1")
+  if [[ "$_sb_b" != "$PREFIX$1" ]]; then
+    jq -e '.phase | IN("merged", "deployed", "closed")' "$(status_file "$1")" >/dev/null 2>&1
+    case $? in 0) _sb_b="$PREFIX$1" ;; 1) ;; *) _sb_r=2 ;; esac
   fi
   printf '%s\n' "$_sb_b"
+  return "$_sb_r"
 }
 # The ship branch --check and handoff read. A spec with no record may still have a run file from an older version: when
 # <prefix><slug> is missing, the newest one naming the slug says which branch it is (B-85, D-4).
@@ -181,13 +191,31 @@ ship_of() {
   echo "${out:-$PREFIX$slug}"
 }
 branch_elsewhere() {  # branch_elsewhere <branch>: 0 it holds work this checkout doesn't have, 1 it doesn't, 2 git failed
+  local _be_head _be_r
   ow_has_ref "$MAIN" "$1" || return
+  # A failed git reads as "elsewhere" here, as ever; _vj_unsure keeps spec_where from remembering it.
+  _be_head=$(current_branch) || (( $? == 1 )) || _vj_unsure=1
+  [[ "$_be_head" != "$1" ]] || return 1
   # By its full name: git resolves a bare one to a tag first.
-  [[ "$(current_branch)" != "$1" ]] && ! git -C "$MAIN" merge-base --is-ancestor "refs/heads/$1" HEAD 2>/dev/null
+  git -C "$MAIN" merge-base --is-ancestor "refs/heads/$1" HEAD 2>/dev/null
+  _be_r=$?
+  (( _be_r <= 1 )) || _vj_unsure=1
+  (( _be_r != 0 ))
 }
 ship_elsewhere() {  # the spec's branch holds work this checkout doesn't have; 2 git failed
+  [[ "$1" != "$_vj_slug" || -z "$_vj_else" ]] || return "$_vj_else"
   main_is_repo || return 1
   branch_elsewhere "$(spec_branch "$1")"
+}
+# view_json's spec files are read in $( ) subshells, which can't tell one another what they found: asked once here, in
+# view_json's shell, into its locals. Where the files are, never what they hold; nothing a failed git or jq said.
+spec_where() {  # spec_where <slug>
+  local _sw_b _sw_r
+  owner_branch "$1" >/dev/null || return 0
+  _sw_b=$(spec_branch "$1") || return 0
+  _vj_slug=$1 _vj_branch=$_sw_b _vj_unsure=""
+  ship_elsewhere "$1" 2>/dev/null; _sw_r=$?
+  [[ -n "$_vj_unsure" ]] || (( _sw_r > 1 )) || _vj_else=$_sw_r
 }
 # A mode may take a spec on a branch without its log while <prefix><slug> still holds the unmerged one: that one is live.
 dec_older() {  # dec_older <slug>: 0 and that branch, 1 there is none, 2 git failed
@@ -266,20 +294,24 @@ bl_map_file() {  # prints a file holding {"B-<n>": {status}}; a file, because vi
 }
 view_json() {  # view_json <slug> [base] → the computed view; base leaves a run out of the next step
   local slug=$1 st="$CTX/st-$1.json" rv ev rverdict="" rconf=0 everdict="" sb last ship=false f
+  local _vj_slug="" _vj_branch="" _vj_else="" _vj_unsure=""
   store_load "$slug" > "$st"
   rv=$(review_path "$slug"); ev=$(evidence_path "$slug")
   if [[ -f "$MAIN/$rv" ]]; then rverdict=$(head -n1 "$MAIN/$rv"); rconf=$(grep -c '^- \[confirmed\]' "$MAIN/$rv"); fi
   [[ -f "$MAIN/$ev" ]] && everdict=$(head -n1 "$MAIN/$ev")
+  spec_where "$slug"
   sb=$(spec_branch "$slug")
   has_branch "$sb" && ship=true
   last=0; [[ $ship == true ]] && last=$(last_commit_on "$sb")
   dec_json "$slug" > "$CTX/dec-$slug.json"
   { spec_cat "$slug" tasks.md 2>/dev/null || true; } | boxes_json > "$CTX/box-$slug.json"
-  local files='{}'
+  local files=""
   for f in requirements design tasks plan; do
-    spec_has "$slug" "$f.md" && files=$(jq -c --arg f "$f" '.[$f] = true' <<<"$files")
+    spec_has "$slug" "$f.md" && files+=",\"$f\":true"
   done
-  spec_reqs "$slug" >/dev/null 2>&1 && files=$(jq -c '.requirements = true' <<<"$files")
+  # Only a spec without requirements.md needs its bugfix.md looked for.
+  [[ "$files" == *'"requirements"'* ]] || { spec_reqs "$slug" >/dev/null 2>&1 && files+=',"requirements":true'; }
+  files="{${files#,}}"
   local wdraw wd=null
   wdraw=$(ka_get FORECAST_WORKDAYS); wdraw=${wdraw//[[:space:]]/}
   # Unset, empty or invalid: null, so the arithmetic is 0.6.2's calendar days.
