@@ -3614,3 +3614,27 @@ The fingerprint of a vendored core (`ts__hash`, `tests/suite.sh`) covers the fil
 - **Revisit when:** none
 
 When `CORE_TESTS_DIR` names a directory that can't be used (missing, a link, open to others, relative), `ts_dir` (`tests/suite.sh`) goes on to `/tmp/claude-<uid>` and says nothing, as core-suite-speed's design orders. A test or a hand run that means to stay apart can so reach the real shared directory: it happened once while T1.1 was built. A warning line would do, or a refusal when the variable is set and unusable.
+
+### B-420: ka_unquote_to returns random bytes for a broken UTF-8 value with a backslash
+- **Kind:** limit · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2027-01-01
+- **Source:** core-suite-speed T3.2
+- **Revisit when:** none
+
+In bash 5.3.9 with a UTF-8 locale, `ka_unquote_to` (`lib/adapter.sh`) returns random bytes, different on each call, for a value that holds a lone lead byte followed by a backslash (octal 303, then `\`). It looks like a fault of bash itself, and it predates core-suite-speed. No real adapter should hold such a value. `tests/test-speed-same-adapter-0-10-0.sh` builds random adapters that can contain it: its default seed passes, but another `SPEED_SEED` could fail for no real reason. Found by T3.2's implementer while fuzzing.
+
+### B-421: Skip readlink in the adapter load when no part of the path is a link
+- **Kind:** idea · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2027-01-01
+- **Source:** core-suite-speed T3.2
+- **Revisit when:** none
+
+Each adapter load runs `readlink -f` on the adapter's path, about 3 to 4 ms of it on a loaded machine (T3.2's profile). It could be skipped when no part of the path is a symlink. `tests/test-speed-same-adapter-0-10-0.sh` has a linked file but no case for a linked directory on the way, so that needs a new test first.
+
+### B-422: Briefs give each subagent its own scratch directory
+- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2027-01-01
+- **Source:** core-suite-speed T3.2
+- **Revisit when:** none
+
+Subagents of one session share the session's scratchpad and temp directory. In core-suite-speed two implementers overwrote each other's scratch files (`mut2.py`, a `v/` folder), one lost four test totals to it and had to run them again, and its `rm -rf` of a shared folder could have removed another agent's work. Each brief should give its agent its own subdirectory (a line in `kit-info brief template`, or in the test-writer's and implementer's text).
