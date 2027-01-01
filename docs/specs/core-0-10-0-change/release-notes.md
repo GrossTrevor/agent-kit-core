@@ -72,11 +72,14 @@ The commit rule doesn't see:
 - A commit in a command substitution inside double quotes, behind `xargs`, `find -exec` or `env -S`, or in a heredoc fed
   to a shell (D-4).
 - A skip flag written as `$'\x2dn'` or made by brace expansion.
+- A commit after an unquoted heredoc whose end word is split by a backslash and a line end, or behind `time -p case ...`
+  in a `$( )`.
 
-The commit rule wrongly refuses:
+The commit rule wrongly refuses (B-405):
 - A commit on a line after `a[1<<2]=5` or `$[1 << 3]`: the `<<` is read as a heredoc, so the command seems never to end.
+- A commit beside a `case` keyword in an array list inside a quoted `$( )`, such as `"$(kw=(case esac in do); ...)"`.
 
-Both shell rules don't see:
+Both shell rules don't see (B-406, with the two items above it):
 - A command in `coproc NAME { ...; }`.
 - A command behind `env -f <file>`, an option of the uutils `env`.
 - A `git config <key>` followed by an option, which git reads as the value.
@@ -96,31 +99,35 @@ The rules for the hook file:
 - From a linked worktree, a shell command on the main checkout's hook, by its path, passes too. An edit of it is asked
   about.
 - `<>` on a hook, `cp --parents <hook> .` and `chmod <hook> -- -x` pass.
+- A `case` pattern named `cd` is read as a command, so a relative path after it passes.
 - After `cd -P` or `set -P` in a command, relative `cd`s aren't shortened, so hundreds of them can run the guard long
-  enough to be refused.
+  enough to be refused. So can a chain of over a thousand `cd`s that only goes down (B-407).
+- From a workspace's root, a command that names a link leading to itself is refused, because `realpath` fails (B-411).
 - A `>` inside `[[ ]]` or `(( ))` is read as a redirection. The command is refused wrongly only when the next word is a
   hook's path.
 - A submodule's hooks, reached from the superproject by their path under `.git/modules/`, aren't covered.
 - A hooks path written as `./` is refused like an empty one. A hooks path that isn't a directory (`/dev/null`) has no
   hook files. A hooks path at the repo's root makes every file a hook file.
 - A file that a hook is only a link to, edited by its own path, isn't covered when it lies outside the hooks directory.
-  The target of `.githooks/pre-commit` is covered.
+  The target of `.githooks/pre-commit` is covered (B-410, with the other repos, worktrees and submodules above).
 - A hook that git no longer uses, such as `.git/hooks/pre-commit` beside a hooks path of `.githooks`, isn't covered.
   `.githooks/pre-commit` always is.
 - With `ENABLE_PRECOMMIT=gitdir` and a team's own hooks path, the kit's checks sit in the git directory's
-  `hooks/<kit>-pre-commit`, which neither rule covers.
+  `hooks/<kit>-pre-commit`, which neither rule covers (B-404).
 - The shell rules don't cover skipping the hooks of `git push`, `merge` and other commands.
 
 Elsewhere:
-- "git can't say where the hooks are" also shows beside a dead `.git` file, where `core.hooksPath` isn't the cause.
+- "git can't say where the hooks are" also shows beside a dead `.git` file, where `core.hooksPath` isn't the cause
+  (B-411).
 - The test guard, as on 0.9.1, sees no repo when git fails at everything or when `GIT_DIR` or `GIT_WORK_TREE` point
-  elsewhere, and then lets a locked test through. Only the hook answers were hardened.
+  elsewhere, and then lets a locked test through. Only the hook answers were hardened. When git can't name the
+  checkout's root, the commit rule too takes it for one without the kit (B-408).
 - The change check: when `lib/plan-change.sh` doesn't load, every spec says that the check didn't run. Text before the
   first `- ` line of `## Tests this changes` makes the list unreadable. A spec file that is only on a ref and that git
-  fails to read counts as not there. A file pinned to any task satisfies the third note.
+  fails to read counts as not there (B-413). A file pinned to any task satisfies the third note.
 - A change spec is held to its shape by notes only, which can be missed (B-402). Outside a run, pinned files aren't
   opened for it: `.agent/allow-test-edits` is still the override (B-403).
 - The commit guard's property test builds a command that bash can't parse at `CG_SEED=424242`, and fails there. Its
-  default seed passes.
+  default seed passes (B-409, with three cases that the fix round's tests lack).
 - As on 0.9.1, the shell guard takes about 89 s on a 200 KB line of unclosed substitutions, from older rules (measured
-  during the night).
+  during the night, B-412).

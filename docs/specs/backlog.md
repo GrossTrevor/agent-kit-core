@@ -3465,3 +3465,103 @@ An attended spec could open only its pinned files too (INBOX.md, section 5). Tha
 With `ENABLE_PRECOMMIT=gitdir` and a team's own hooks path, `kit-enable` puts the kit's checks in the git directory's `hooks/<KIT_NAME>-pre-commit`, which the team's active hook calls. That file is neither in the active hooks directory nor `.githooks/pre-commit`, so the guard rules of core-0-10-0-change (R15, R17) don't cover it: an agent can edit or delete the secret scan there without a prompt.
 
 Found by S9's planner on 2026-12-31. Fix: `lib/kit-hookfile.sh` also answers yes for that path. A guard change: +1 review.
+
+### B-405: The word reader refuses an ordinary commit after three rare spellings
+- **Kind:** follow-up · **Size:** S · **Target:** none
+- **Status:** open · **Filed:** 2026-12-31 by lead
+- **Source:** core-0-10-0-change, reviews r1 and r2
+- **Revisit when:** none
+
+The word reader (`lib/kit-words.sh`) reads three rare spellings wrongly, and then refuses an ordinary commit as "can't be read to its end":
+- a `case` keyword in an array list inside a quoted `$( )`, such as `n="$(kw=(case esac in do); echo ${#kw[@]})"` before a commit (review r2, F9, brought by fix round 1). Fix: don't take a `(` behind `name=` as the start of a command;
+- `a[1<<2]=5` and `$[1 << 3]`: the `<<` is taken for a heredoc (review r1, F7);
+- a `>` inside `[[ ]]` or `(( ))` is taken for a redirection. Refused only when the next word is a hook's path.
+
+Repros: `arrays.txt` in the r2 repros and `confirmed.txt` in the r1 repros, under `.agent/review/ship/`. A guard change: +1 review.
+
+### B-406: Spellings that the commit rule and the hook rule do not see
+- **Kind:** limit · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-31 by lead
+- **Source:** core-0-10-0-change, reviews r1 and r2
+- **Revisit when:** none
+
+Spellings that the two shell rules of core-0-10-0-change don't see. 0.9.1 lets all of them pass too. The guard is a tripwire, so these are limits unless one turns up in real use.
+- A commit: in a `$( )` inside double quotes (D-4); behind `xargs`, `find -exec`, `env -S` or the uutils `env -f <file>`; in a heredoc fed to a shell; in `coproc NAME { ...; }`; behind `time -p case ...` in a `$( )`; with the flag written as `$'\x2dn'` or by brace expansion; after an unquoted heredoc whose end word is split by a backslash and a line end (review r2, F11).
+- The hooks path: `git config <key>` followed by an option, which git reads as the value.
+- The hook file: `<>`, `cp --parents <hook> .`, `chmod <hook> -- -x`; a relative path after a `case` pattern named `cd` (review r2, F10), after a failed, piped or backgrounded `cd`, or after `pushd`, `env -C` or `sudo -D`.
+
+### B-407: The cost of many relative directory changes in one command
+- **Kind:** follow-up · **Size:** S · **Target:** none
+- **Status:** open · **Filed:** 2026-12-31 by lead
+- **Source:** core-0-10-0-change, review r2
+- **Revisit when:** none
+
+The hook rule keeps the directory of each `cd` short, but not in two cases, where its cost grows faster than the command (R13 of core-0-10-0-change):
+- a chain of relative `cd`s that only goes down: 400 steps take about 1 s, 1600 steps 33 s (review r2, F12; main 0.9 s);
+- hundreds of relative `cd`s after `cd -P` or `set -P`.
+
+Such a command can run into the hook's time limit and is then refused. Repro: `big.sh` in the r2 repros.
+
+### B-408: The guards see no repo when git variables are set or git fails, and let a locked test through
+- **Kind:** follow-up · **Size:** S · **Target:** none
+- **Status:** open · **Filed:** 2026-12-31 by lead
+- **Source:** core-0-10-0-change T3, and review r2
+- **Revisit when:** none
+
+`hooks/kit-guard-tests.sh` runs git with the caller's environment. With `GIT_DIR`, `GIT_WORK_TREE` or both naming another repo, or `GIT_DIR` naming nothing, an edit of a locked test passes with exit 0 on both mocks. The same happens when git fails at everything, as with a broken config: the guard sees no repo. Older than core-0-10-0-change, whose T3 hardened only the hook answers. Seen in five variants by T3's test-writer.
+
+The commit rule has the second half too: when git fails at `rev-parse --show-toplevel`, it takes the checkout for one without the kit, as the repo's deny list does on 0.9.1 (review r2).
+
+Clearing the variables at the top of the hook fixed the first half on a prototype. For the second, refuse when a `.git` and the kit's marker are on disk but git fails. A guard change: +1 review.
+
+### B-409: Test gaps in the hook guards, and a seed that breaks the commit property test
+- **Kind:** follow-up · **Size:** S · **Target:** none
+- **Status:** open · **Filed:** 2026-12-31 by lead
+- **Source:** core-0-10-0-change, review r2 and T4
+- **Revisit when:** none
+
+Three mutations of core-0-10-0-change's fix round stay green (review r2), so new cases are missing, in a new test file:
+- an abbreviated `git config` option behind the key;
+- `cd -P` or `set -P` through a link followed by `..` (`phys.sh` in the r2 repros has the cases);
+- the edit guard with a cut-off `lib/kit-hookfile.sh`.
+
+And `tests/test-commit-guard-prop-0-10-0.sh` builds a command that bash can't parse at `CG_SEED=424242` (1 of 1596 checks fails): a body line that starts with `EOF ` ends the heredoc early inside `$( )`. Its default seed passes. The file is locked, so the generator's fix is the user's edit.
+
+### B-410: Hook files outside the repo a command starts in, in submodules and behind links are not covered
+- **Kind:** limit · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-31 by lead
+- **Source:** core-0-10-0-change, T3, T6 and review r1
+- **Revisit when:** none
+
+Hook files that the rules of core-0-10-0-change don't cover, beside B-404:
+- through the shell, any hook of another repo than the one the command starts in, and so the main checkout's `.githooks/pre-commit` by its path from a linked worktree (the edit guard asks about both);
+- a submodule's hooks by their path under the superproject's `.git/modules/<name>/hooks/`, in both guards;
+- the target of a hook that is only a link to a file outside the hooks directory, edited or removed by its own path, except for `.githooks/pre-commit`'s. Confirmed for `.githooks/commit-msg`.
+
+A fix is in `lib/kit-hookfile.sh` and costs one more git call for each repo. A guard change: +1 review.
+
+### B-411: Two refusals of the hook rules mislead
+- **Kind:** follow-up · **Size:** S · **Target:** none
+- **Status:** open · **Filed:** 2026-12-31 by lead
+- **Source:** core-0-10-0-change, reviews r1 and r2
+- **Revisit when:** none
+
+Two refusals of the hook rules name the wrong cause or come where no hook is at stake:
+- "git can't say where the hooks of <repo> are: check core.hooksPath there" also shows beside a dead `.git` file or another git failure. Say both causes.
+- From a workspace's root, a command that names a link leading to itself, such as `rm loop`, is refused, because `realpath` fails on it (review r2, F13). Running it in one's own terminal is the way out.
+
+### B-412: The shell guard is slow on very long lines of openings that are never closed
+- **Kind:** limit · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-31 by lead
+- **Source:** core-0-10-0-change, T2 and review r2
+- **Revisit when:** none
+
+On 0.9.1 the shell guard took 88.8 s on one line of 100,000 unclosed `$(` followed by a commit (about 200 KB), many heredocs in 1 MB take over 100 s, and 1 MB of open parentheses didn't end in 9 minutes. The cost is in the rules older than core-0-10-0-change: its reader takes 0.8 s on the first. What a guard that times out does depends on `onFailure` (block, in the kit's registry, on Claude Code 2.1.295 or later). Measured in the night of S9 by T2's implementer and review r2.
+
+### B-413: A failed git read of a spec that is only on a ref reads as no spec in the change check
+- **Kind:** limit · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-31 by lead
+- **Source:** core-0-10-0-change T1
+- **Revisit when:** none
+
+`spec_cat` and `hw_spec_found` return the same status for "not there" and "git failed". When a change spec's file is not on disk and reading it from its ship branch or the base fails, the change check prints nothing instead of "didn't run" (`pc__live` in `lib/plan-change.sh`, R5 of core-0-10-0-change).
