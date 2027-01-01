@@ -1,8 +1,13 @@
 # shellcheck shell=bash
-# shellcheck disable=SC2016,SC2034  # awk text in single quotes; the TS_ variables are read by tests/run.sh
-# What tests/run.sh uses to skip a suite that already passed and to start the slowest files first. Sourcing it only
-# defines; call ts_dir first, in the same shell, for everything but ts_fingerprint. A wrong "same" skips a suite that
-# should run, so whatever can't be told gives no answer. Bash 3.2 must be able to run it.
+# shellcheck disable=SC2016,SC2034  # awk and shell code in single quotes; the TS_ variables are read by tests/run.sh
+# What tests/run.sh uses to skip a suite that already passed, to start the slowest files first and to share the
+# machine between suites. Sourcing it only defines; call ts_dir first, in the same shell, for everything but
+# ts_fingerprint. A wrong "same" skips a suite that should run, so whatever can't be told gives no answer. Bash 3.2
+# must be able to run it.
+
+# Later code trusts these, so none may arrive from the caller's environment.
+TS_DIR="" TS_WHY="" TS_FP="" TS_REC_VERSION="" TS_REC_WHEN="" TS_REC_FILES="" TS_TIMES="" TS_SHARED="" TS_SLOTS=""
+TS_ORDER=()
 
 TS_TIMES_LINE='NF == 2 && $1 != "" && $2 ~ /^[0-9]+$/'
 
@@ -119,8 +124,12 @@ ts_order() {
       sort -s -t $'\t' -k1,1n -k2,2nr | cut -f3-) || return 0
   _ts_new=()
   while IFS= read -r _ts_f; do _ts_new+=("$_ts_f"); done <<<"$_ts_out"
-  # A shorter list would leave test files unrun and the suite green.
-  if (( ${#_ts_new[@]} == $# )); then TS_ORDER=("${_ts_new[@]}"); fi
+  # A file lost here goes unrun and the suite stays green. So: as many as were given, and each as often as given.
+  if (( ${#_ts_new[@]} == $# )) &&
+      LC_ALL=C awk 'NR == FNR { n[$0]++; next } { n[$0]-- } END { for (f in n) if (n[f]) exit 1 }' \
+        <(printf '%s\n' "$@") <(printf '%s\n' "${_ts_new[@]}"); then
+    TS_ORDER=("${_ts_new[@]}")
+  fi
   return 0
 }
 
@@ -138,4 +147,104 @@ ts_times_write() {
     rm -f "$_ts_new"
   fi
   TS_TIMES=$(mktemp) && cat "$1" > "$TS_TIMES"
+}
+
+# The waits of R17 and R21, in seconds.
+TS_WAIT_NOTE=30
+TS_WAIT_MAX=1200
+
+# Opening a FIFO blocks for ever, and a link leads somewhere else, so only a plain file of the user's (or none) is opened.
+ts__plain() { [[ ! -L "$1" && ( ! -e "$1" || ( -f "$1" && -O "$1" ) ) ]]; }
+
+ts_slots_init() {
+  local _ts_why=${TS_WHY:-} _ts_n=${TEST_JOBS_MACHINE:-} _ts_p _ts_ok=0
+  TS_SHARED=0 TS_WHY="" TS_SLOTS=""
+  if [[ -z "$_ts_n" ]]; then
+    _ts_n=$(getconf _NPROCESSORS_ONLN 2>/dev/null)
+    [[ "$_ts_n" =~ ^[1-9][0-9]*$ ]] || _ts_n=1
+  fi
+  [[ "$_ts_n" =~ ^[1-9][0-9]*$ ]] || { TS_WHY="TEST_JOBS_MACHINE must be a whole number from 1, not '$_ts_n'"; return 2; }
+  # Cut by its length, before arithmetic can overflow. Fewer slots than asked never breaks the limit.
+  (( ${#_ts_n} <= 3 )) || _ts_n=999
+  TS_SLOTS=$_ts_n
+  command -v flock >/dev/null || { TS_WHY="there is no flock"; return 0; }
+  [[ -n "${TS_DIR:-}" ]] || { TS_WHY=${_ts_why:-there is no shared directory}; return 0; }
+  if ! ts__plain "$TS_DIR/turn" || ! ts__plain "$TS_DIR/gate" || ! { : >> "$TS_DIR/turn" && : >> "$TS_DIR/gate"; } 2>/dev/null; then
+    TS_WHY="can't use the lock files in $TS_DIR"; return 0
+  fi
+  # A flock that always fails, or lacks an option, would have every file wait for ever: each form is tried once.
+  _ts_p=$(mktemp "$TS_DIR/.probe.XXXXXX" 2>/dev/null) || { TS_WHY="can't write in $TS_DIR"; return 0; }
+  ( exec 9>> "$_ts_p" && flock -n -s 9 && flock -u 9 && flock -n -x 9 ) >/dev/null 2>&1 &&
+    flock -n -o "$_ts_p" true >/dev/null 2>&1 && _ts_ok=1
+  rm -f "$_ts_p"
+  (( _ts_ok )) || { TS_WHY="flock can't take a lock in $TS_DIR"; return 0; }
+  TS_SHARED=1
+}
+
+# Run by a bash of its own under flock, so the seconds are taken inside the slot. 8 and 9 are the turn and the gate: a
+# process the test leaves behind must not hold them. It ends with 0 whatever the test did, and the marker stays when it
+# is killed: either says the command has run.
+TS_INNER='exec 8>&- 9>&-; r=$1; shift; : > "$r.on"; : > "${r%/*}/.ts-first"; s=$SECONDS
+"$@" > "$r.out" 2>&1 < /dev/null; c=$?; echo $((SECONDS - s)) > "$r.sec"; echo "$c" > "$r.rc"; exit 0'
+
+# Every file holds the gate shared while it runs, an "alone" one exclusively. It holds the turn while it waits for the
+# gate, and the others pass through the turn, so none starts ahead of it. A slot's lock belongs to flock (-o), which
+# outlives a killed suite for as long as the file runs.
+ts_run() {
+  # shellcheck disable=SC2154  # res is the caller's results directory
+  local _ts_kind=$1 _ts_r="$res/$2" _ts_t0=$SECONDS _ts_since="" _ts_nap=0.1
+  local _ts_in=0 _ts_free=0 _ts_turn=0 _ts_i _ts_s _ts_busy
+  shift 2
+  rm -f "$_ts_r.on" "$_ts_r.rc"
+  if [[ "${TS_SHARED:-0}" == 1 ]] && ts__plain "$TS_DIR/turn" && ts__plain "$TS_DIR/gate" &&
+      { exec 8>> "$TS_DIR/turn" && exec 9>> "$TS_DIR/gate"; } 2>/dev/null; then
+    while [[ -d "$TS_DIR" ]]; do
+      # The suite was killed: nobody reads the result, and what this file waits for would stay taken.
+      kill -0 "$$" 2>/dev/null || return 0
+      if (( ! _ts_in && ! _ts_free )); then
+        if [[ "$_ts_kind" == alone ]]; then
+          (( _ts_turn )) || { flock -n -x 8 && _ts_turn=1; }
+          if (( _ts_turn )) && flock -n -x 9; then _ts_in=1; fi
+        elif flock -n -s 8; then
+          if flock -n -s 9; then _ts_in=1; fi
+          flock -u 8
+        fi
+        if (( _ts_in )); then _ts_since=""
+        else
+          [[ -n "$_ts_since" ]] || _ts_since=$SECONDS
+          if (( SECONDS - _ts_since >= TS_WAIT_MAX )); then
+            _ts_free=1
+            flock -u 8; flock -u 9
+            echo "# $1 waited $TS_WAIT_MAX s for others to finish: it runs beside them"
+          fi
+        fi
+      fi
+      if (( _ts_in || _ts_free )); then
+        _ts_busy=0
+        for (( _ts_i = 1; _ts_i <= TS_SLOTS; _ts_i++ )); do
+          ts__plain "$TS_DIR/slot-$_ts_i" || continue
+          flock -n -o "$TS_DIR/slot-$_ts_i" "$BASH" -c "$TS_INNER" ts "$_ts_r" "$@" 2>/dev/null
+          _ts_s=$?
+          if (( _ts_s == 0 )) || [[ -e "$_ts_r.on" ]]; then exec 8>&- 9>&-; return 0; fi
+          # 1 is flock's "busy". Anything else says this slot can't be locked at all.
+          (( _ts_s != 1 )) || _ts_busy=1
+        done
+        if (( ! _ts_busy )); then
+          [[ ! -d "$TS_DIR" ]] || echo "# $1 runs without a slot: none in $TS_DIR can be locked"
+          break
+        fi
+        # Not held while waiting for a slot, or an "alone" file would wait behind this one.
+        if [[ "$_ts_kind" != alone ]]; then flock -u 9; _ts_in=0; fi
+      fi
+      if (( SECONDS - _ts_t0 >= TS_WAIT_NOTE )) && [[ ! -e "$res/.ts-first" ]] && mkdir "$res/.ts-note" 2>/dev/null; then
+        echo "# waiting for another suite's test files"
+      fi
+      sleep "$_ts_nap"
+      # Queued files back off, to cost little CPU. An "alone" one doesn't: it has to find the turn free between them.
+      [[ "$_ts_kind" == alone ]] || case $_ts_nap in 0.1) _ts_nap=0.2 ;; 0.2) _ts_nap=0.4 ;; *) _ts_nap=0.8 ;; esac
+    done
+    exec 8>&- 9>&-
+  fi
+  "$BASH" -c "$TS_INNER" ts "$_ts_r" "$@"
+  return 0
 }
