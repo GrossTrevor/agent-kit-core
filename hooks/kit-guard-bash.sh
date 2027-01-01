@@ -10,6 +10,8 @@
 # In kit-enabled repos also:
 #   5. The repos' deny-commands lists (.kit and .agent).
 #   6. Snapshot rewrites, unless .agent/allow-test-edits.
+#   7. A commit that skips the git hooks, and a change of git's hooks path (lib/kit-words.sh). Nothing exempts it.
+#   8. A command that writes, moves or deletes the repo's hook file or its directory (the same library). Nor this.
 # Exemptions for 1-3: ERE lines in an allow-commands file. A deny line is never exempted.
 # Fails closed: exit 2, ending in kit-info health, when jq or git is missing, the adapter or a library won't load, the
 # payload isn't JSON, a GUARD_* entry or a policy line is broken, or anything inside the hook errors.
@@ -26,6 +28,10 @@ CORE_HOME=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd) || k
 . "$CORE_HOME/lib/common.sh"     || kh_refuse "lib/common.sh didn't load"
 . "$CORE_HOME/lib/kit-common.sh" || kh_refuse "lib/kit-common.sh didn't load"
 . "$CORE_HOME/lib/kit-rules.sh"  || kh_refuse "lib/kit-rules.sh didn't load"
+# A cut-off or empty file can source without error, and a missing function reads as "no" in an if. So each library's
+# last function is asked for too.
+{ . "$CORE_HOME/lib/kit-words.sh" && declare -F kw_hook_rule >/dev/null; } || kh_refuse "lib/kit-words.sh didn't load"
+{ . "$CORE_HOME/lib/kit-hookfile.sh" && declare -F khf_file >/dev/null; } || kh_refuse "lib/kit-hookfile.sh didn't load"
 kh_adapter_ok || kh_refuse "$KH_WHY"
 
 cmd=$(jq -r '.tool_input.command // empty' <<<"$input" 2>/dev/null) || kh_refuse "the hook payload isn't JSON"
@@ -394,6 +400,16 @@ if [[ -n "$ad" ]]; then
     [[ "$ar" =~ (^|[[:space:]\;\&\|\(\`])(cd|pushd)[[:space:]]+[\"\']?[^[:space:]\;\&\|\"\']*${ade} ]] && ar=${ar%%"${BASH_REMATCH[0]}"*}
     [[ "$ar" =~ ${kpm}${kw}${kx} ]] && block "$why"
   fi
+fi
+
+# ---- 7. Skipped git hooks: before the allow-commands checks too -------------------------------------------------------
+if kw_may_commit "$cmd" && kit_scope "$cwd"; then
+  kw_commit_rule "$cmd" "${#KG_LINES[@]}" || block "$KW_WHY"
+fi
+
+# ---- 8. A change of the hook file: before the allow-commands checks too -------------------------------------------------
+if kw_may_change "$cmd" && khf_on "$cwd"; then
+  kw_hook_rule "$cmd" "${#KG_LINES[@]}" "$cwd" || block "$KW_WHY"
 fi
 
 # ---- 1. Production actions ----------------------------------------------------------------------------------------------

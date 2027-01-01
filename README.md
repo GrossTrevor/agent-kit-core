@@ -31,6 +31,15 @@ What it holds:
   prints the six parts of an agent's brief and `kit-info brief check <file>` refuses one with a part missing or unfilled.
 - **Pinned sources**: `hawthorne questions` and `kit-status --check` name a task that owns a file whose sum a locked file
   holds, when no `## Pinned locked edits` row in plan.md pins that sum to it.
+- **Change specs**: a spec for a change to existing code, or a refactor, has `**Type:** change`, `## Stays the same` and
+  `## Tests this changes`, and its first task only writes tests that pass on the base branch. `kit-status --check` and
+  `hawthorne questions` print a note when a task doesn't come after the first one, or a listed test has no pinned row. A
+  note changes no exit code.
+- **The repo's git hook** (kit-enabled checkouts): the kit's guards refuse an agent's commit that skips the hooks
+  (`--no-verify`, `-n`) or a change of `core.hooksPath`, ask before it edits a hook file (a run refuses), and refuse a
+  shell command that writes, moves or deletes one. The shell rules read command text, so they are a tripwire: a script,
+  an alias, a variable, another program or a second level of quoting gets past them, and so does a path with a glob or a
+  `$`.
 - **Core rules** (`rules/CORE-RULES.md`): truthfulness, decision briefs, unattended runs and status, for every kit.
 
 ## Layout
@@ -43,6 +52,7 @@ hooks/      the run's two hooks: the gate (PermissionRequest) and the guard (Pre
             kit-format-and-lint.sh  formats and lints a file after an edit
             kit-hooks.json  their registry
 lib/        adapter.sh  common.sh  steps.sh  redact.sh  kit-common.sh  kit-rules.sh  slots.sh  plan-pins.sh  brief.sh  slots/  hawthorne/  status/  metrics/  moab/  result/
+            kit-words.sh  kit-hookfile.sh  (the guards' command reader and hook files)  plan-change.sh  (change specs)
             verify/  the agent-verify modes   stacks/  one module per language stack
             install/  the installer's steps (place, hooks, settings, rules block, tools)
 agents/     planner.md  test-writer.md  implementer.md  reviewer.md  verifier.md  (templates)
