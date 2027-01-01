@@ -25,7 +25,7 @@ CORE_HOME=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd) || k
 . "$CORE_HOME/lib/common.sh"     || kh_refuse "lib/common.sh didn't load"
 . "$CORE_HOME/lib/kit-common.sh" || kh_refuse "lib/kit-common.sh didn't load"
 . "$CORE_HOME/lib/kit-rules.sh"  || kh_refuse "lib/kit-rules.sh didn't load"
-. "$CORE_HOME/lib/kit-hookfile.sh" || kh_refuse "lib/kit-hookfile.sh didn't load"
+{ . "$CORE_HOME/lib/kit-hookfile.sh" && declare -F khf_file >/dev/null; } || kh_refuse "lib/kit-hookfile.sh didn't load"
 kh_adapter_ok || kh_refuse "$KH_WHY"
 
 file=$(jq -r '.tool_input.file_path // empty' <<<"$input" 2>/dev/null) || kh_refuse "the hook payload isn't JSON"

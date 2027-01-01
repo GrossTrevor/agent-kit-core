@@ -128,3 +128,4 @@ khf_file() {
   for _khf_p in ${_khf_cos[@]+"${_khf_cos[@]}"}; do khf_load "$_khf_p" || return 2; done
   khf_match "$2"
 }
+# khf_file stays the last function: both guards take it as the sign that the whole file loaded.
