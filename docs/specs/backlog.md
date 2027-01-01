@@ -3646,3 +3646,11 @@ Subagents of one session share the session's scratchpad and temp directory. In c
 - **Revisit when:** none
 
 In the locked `tests/test-suite-record-0-10-0.sh` the `TIMES` snippet ends in a `printf`, so the `code ... 0` checks after `ts_times_write` see that printf's status and can't fail on the function's own. `tests/test-suite-record-faults-0-10-0.sh` keeps the status in its own copy of the snippet, and the locked file's four-writers case checks it too, so the function is covered; the checks named in the locked file just prove less than they say. Fixing them is an edit for the user.
+
+### B-424: A free slot goes to whichever queued file asks next
+- **Kind:** limit · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2027-01-01
+- **Source:** core-suite-speed T1.2
+- **Revisit when:** none
+
+With more than one suite on the machine, a slot that comes free goes to whichever queued file asks next (`ts_run`, `tests/suite.sh`), not to the one that has waited longest. Queued files back off to 0.8 s, so a suite that starts later can get ahead of one that has waited a while. Nothing starves for good while suites end, and core-suite-speed asks for no order between ordinary files (R14, R20). A queue per machine would make it fair.
