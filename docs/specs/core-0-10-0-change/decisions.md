@@ -55,10 +55,11 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
 **Timeline impact:** none for A or B, if answered before tonight's prep; without an answer S9 doesn't start, and M2 moves by a day.
 
 ### D-4: Does the commit rule read a commit inside a command substitution?            [blocks: T2]  [reversible: yes]
-**Status:** decided-by-hawthorne · **Raised:** 2026-12-31 by hawthorne · **Decided:** 2026-12-31
+**Status:** decided · **Raised:** 2026-12-31 by hawthorne · **Decided:** 2026-12-31
+**Answer (user):** Keep it (option A).
+**Unblocked:** T2
 **Answer (Hawthorne, review in the morning):** Option A. R8 asks for it, it only adds refusals, and Claude Code's own message form stays in double quotes
   To reverse: drop the branch in lib/kit-words.sh that reads commands inside an unquoted substitution (cost: a few lines and their test cases)
-**Unblocked:** T2
 **Why it matters now:** R8 refuses a command that "runs" a skipping commit, and `out=$(git commit … 2>&1)` runs one. design.md only says that a quoted string is text, and R11's list doesn't name this form. T2's implementer needs one answer.
 **Context:**
 - design.md, "The word reader": the reader already has to follow `$( )` to find where a word ends.
