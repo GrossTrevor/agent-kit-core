@@ -236,7 +236,8 @@ ts_run() {
         # Not held while waiting for a slot, or an "alone" file would wait behind this one.
         if [[ "$_ts_kind" != alone ]]; then flock -u 9; _ts_in=0; fi
       fi
-      if (( SECONDS - _ts_t0 >= TS_WAIT_NOTE )) && [[ ! -e "$res/.ts-first" ]] && mkdir "$res/.ts-note" 2>/dev/null; then
+      # noclobber, not mkdir: uutils' mkdir (0.10.0) can succeed for two callers at once.
+      if (( SECONDS - _ts_t0 >= TS_WAIT_NOTE )) && [[ ! -e "$res/.ts-first" ]] && ( set -C; : > "$res/.ts-note" ) 2>/dev/null; then
         echo "# waiting for another suite's test files"
       fi
       sleep "$_ts_nap"
