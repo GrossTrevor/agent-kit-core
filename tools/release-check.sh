@@ -17,6 +17,7 @@ ok=0
 cleanup() { if (( ok )) && [[ ${KEEP:-} != 1 ]]; then rm -rf -- "$S"; fi; }
 trap cleanup EXIT
 unset KIT_ADAPTER KIT_DIR   # a caller's adapter must not redirect kit-info, kit-install or kit-enable
+export CORE_TESTS_FORCE=1   # a release is never proved by a suite that skipped (core-suite-speed R8)
 mkdir -p "$S/logs" "$S/home" "$S/xdg" "$S/stubs" "$S/tmp"
 export HOME="$S/home" XDG_CONFIG_HOME="$S/xdg" XDG_DATA_HOME="$S/xdg-data" XDG_CACHE_HOME="$S/xdg-cache" TMPDIR="$S/tmp"
 export GIT_CONFIG_GLOBAL="$S/gitconfig" GIT_CONFIG_SYSTEM=/dev/null GIT_CONFIG_NOSYSTEM=1
