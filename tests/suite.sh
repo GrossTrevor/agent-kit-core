@@ -53,7 +53,11 @@ ts__hash() {
   _ts_odd=$(find . ! -type f ! -type d -print) && [[ -z "$_ts_odd" ]] || return 1
   # The names go in NUL-separated, so no name can pass for two, however sha256sum prints it.
   _ts_names=$(find . -type f -print0 | sort -z | sha256sum) || return 1
-  _ts_exec=$(find . -type f -perm -u+x -print0 | sort -z | sha256sum) || return 1
+  # One list for each of the three executable bits: "-perm -u+x" alone misses a change of the others.
+  _ts_exec=""
+  for _ts_v in u g o; do
+    _ts_exec+=$(find . -type f -perm "-$_ts_v+x" -print0 | sort -z | sha256sum) || return 1
+  done
   _ts_sums=$(find . -type f -print0 | sort -z | xargs -0 sha256sum --) || return 1
   printf '%s\n' "$_ts_all" "$_ts_names" "$_ts_exec" "$_ts_sums" | sha256sum
 }
@@ -103,6 +107,17 @@ ts_record_write() {
   { ts__record "$2" "$_ts_now" "$3" > "$_ts_new"; } 2>/dev/null && mv -f "$_ts_new" "$_ts_p/$1" 2>/dev/null && return 0
   rm -f "$_ts_new"
   TS_WHY="can't write $_ts_p/$1"
+  return 1
+}
+
+# For a full run that failed: the next plain run mustn't skip on an older pass of the same contents.
+ts_record_drop() {
+  local _ts_f="${TS_DIR:-}/pass/$1"
+  TS_WHY=""
+  [[ -n "${TS_DIR:-}" && "$1" =~ ^[0-9a-f]{64}$ ]] || return 0
+  [[ -e "$_ts_f" || -L "$_ts_f" ]] || return 0
+  ts__ok "$TS_DIR" && ts__ok "$TS_DIR/pass" && rm -f "$_ts_f" 2>/dev/null && return 0
+  TS_WHY="can't remove $_ts_f"
   return 1
 }
 
@@ -194,6 +209,8 @@ ts_run() {
   # shellcheck disable=SC2154  # res is the caller's results directory
   local _ts_kind=$1 _ts_r="$res/$2" _ts_t0=$SECONDS _ts_since="" _ts_nap=0.1
   local _ts_in=0 _ts_free=0 _ts_turn=0 _ts_i _ts_s _ts_busy
+  # One per kind, in the suite's results: its files of this kind have waited long enough (R21).
+  local _ts_gave="$res/.ts-gave-up-$1"
   shift 2
   rm -f "$_ts_r.on" "$_ts_r.rc"
   if [[ "${TS_SHARED:-0}" == 1 ]] && ts__plain "$TS_DIR/turn" && ts__plain "$TS_DIR/gate" &&
@@ -209,14 +226,21 @@ ts_run() {
           if flock -n -s 9; then _ts_in=1; fi
           flock -u 8
         fi
-        if (( _ts_in )); then _ts_since=""
+        if (( _ts_in )); then
+          _ts_since=""
+          # What was waited for is gone, so the next such wait starts afresh (R20).
+          [[ ! -e "$_ts_gave" ]] || rm -f "$_ts_gave"
         else
           [[ -n "$_ts_since" ]] || _ts_since=$SECONDS
-          if (( SECONDS - _ts_since >= TS_WAIT_MAX )); then
+          if [[ -e "$_ts_gave" ]]; then _ts_free=1
+          elif (( SECONDS - _ts_since >= TS_WAIT_MAX )); then
             _ts_free=1
-            flock -u 8; flock -u 9
-            echo "# $1 waited $TS_WAIT_MAX s for others to finish: it runs beside them"
+            # noclobber: of the files that reach the limit together, one says it.
+            if ( set -C; : > "$_ts_gave" ) 2>/dev/null; then
+              echo "# $1 waited $TS_WAIT_MAX s for others to finish: it runs beside them"
+            fi
           fi
+          if (( _ts_free )); then flock -u 8; flock -u 9; fi
         fi
       fi
       if (( _ts_in || _ts_free )); then
