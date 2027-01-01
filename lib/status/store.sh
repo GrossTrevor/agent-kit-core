@@ -163,7 +163,7 @@ owner_branch() {
 # For the spec's files: a squash-merged stage branch that lingers isn't in HEAD, so from merged on it no longer counts.
 # A status of 2 says jq couldn't tell the phase: the branch printed is still the one to read.
 spec_branch() {
-  [[ "$1" != "$_vj_slug" ]] || { printf '%s\n' "$_vj_branch"; return 0; }
+  [[ -z "$_vj_slug" || "$1" != "$_vj_slug" ]] || { printf '%s\n' "$_vj_branch"; return 0; }
   local _sb_b _sb_r=0; _sb_b=$(owner_branch "$1")
   if [[ "$_sb_b" != "$PREFIX$1" ]]; then
     jq -e '.phase | IN("merged", "deployed", "closed")' "$(status_file "$1")" >/dev/null 2>&1
