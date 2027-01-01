@@ -1,7 +1,7 @@
 diff --git a/tests/run.sh b/tests/run.sh
 --- a/tests/run.sh
 +++ b/tests/run.sh
-@@ -3,52 +3,112 @@
+@@ -3,52 +3,114 @@
  # syncing the core (tools/sync-core.sh) and in its own checks. Prints node-test style totals.
  # TEST_JOBS: how many test files run at once (default: the machine's core count; 1 runs them one after another, as
  # before 0.4.0). Files that measure the machine itself run alone, after the rest (campaign core-0-4-0 D-5 A).
@@ -86,10 +86,12 @@ diff --git a/tests/run.sh b/tests/run.sh
  done
 -mapfile -t scripts < <({ ls bin/*; ls lib/*.sh lib/*/*.sh hooks/*.sh tests/*.sh tools/*.sh tests/mocks/*/kit/*.sh tests/mocks/*/bin/* 2>/dev/null; } | sort -u)
 +# Captured, not read through <( ), which hides a failure: a list that is cut short or empty would check nothing and be
-+# recorded as a pass. Only sort's status counts, because ls also fails for a pattern that matches nothing.
++# recorded as a pass. The shell lists the names itself, so that the listing's status counts as well as sort's. A
++# pattern that matches nothing is passed over; a link that leads nowhere is listed, and shellcheck fails on it.
 +listed=1 scripts=()
-+list=$({ ls bin/*; ls lib/*.sh lib/*/*.sh hooks/*.sh tests/*.sh tools/*.sh tests/mocks/*/kit/*.sh tests/mocks/*/bin/* 2>/dev/null; } | sort -u
-+  exit "${PIPESTATUS[1]}") || listed=0
++list=$(for f in bin/* lib/*.sh lib/*/*.sh hooks/*.sh tests/*.sh tools/*.sh tests/mocks/*/kit/*.sh tests/mocks/*/bin/*; do
++    [[ ! -e "$f" && ! -L "$f" ]] || printf '%s\n' "$f" || exit 1
++  done | sort -u; [[ "${PIPESTATUS[*]}" == "0 0" ]]) || listed=0
 +[[ -z "$list" ]] || mapfile -t scripts <<<"$list"
 +(( ${#scripts[@]} )) || listed=0
 +linted=0
