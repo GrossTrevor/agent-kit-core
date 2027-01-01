@@ -53,3 +53,22 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
 **Recommendation:** A because the meaning stays, and no test changes. Confidence: high.
   What would change it: a wish to have the heading's exact name in that sentence. If it turns out wrong: one line and two sums to change back.
 **Timeline impact:** none for A or B, if answered before tonight's prep; without an answer S9 doesn't start, and M2 moves by a day.
+
+### D-4: Does the commit rule read a commit inside a command substitution?            [blocks: T2]  [reversible: yes]
+**Status:** decided-by-hawthorne · **Raised:** 2026-12-31 by hawthorne · **Decided:** 2026-12-31
+**Answer (Hawthorne, review in the morning):** Option A. R8 asks for it, it only adds refusals, and Claude Code's own message form stays in double quotes
+  To reverse: drop the branch in lib/kit-words.sh that reads commands inside an unquoted substitution (cost: a few lines and their test cases)
+**Unblocked:** T2
+**Why it matters now:** R8 refuses a command that "runs" a skipping commit, and `out=$(git commit … 2>&1)` runs one. design.md only says that a quoted string is text, and R11's list doesn't name this form. T2's implementer needs one answer.
+**Context:**
+- design.md, "The word reader": the reader already has to follow `$( )` to find where a word ends.
+- plan.md, T2: the heredoc in `"$(cat <<'EOF' … EOF )"`, which Claude Code writes for every commit message, must pass (R10). It always stands in double quotes.
+- requirements.md, Out of scope: "a second level of quoting" is a known limit.
+- The committed tests (888e452) have no case for it, either way.
+**Options:**
+  A. Read the commands inside an unquoted `$( )` and backticks. Inside double quotes they stay text, as design.md says, and go in the known limits. Only adds refusals.
+  B. Read neither: both forms are known limits. Less code, but an ordinary spelling of a skipping commit passes.
+  (C. defer — the implementer would pick one, unrecorded.)
+**Recommendation:** A because R8 already asks for it and the message form that must pass is never unquoted. Confidence: high.
+  What would change it: an everyday command that A refuses wrongly. If it turns out wrong: a refused command says so at once, and one branch of the reader goes away.
+**Timeline impact:** none, for each option.
