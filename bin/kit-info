@@ -78,7 +78,6 @@ KI_SLOTS=1
 . "$CORE_HOME/lib/slots/brief.sh" 2>/dev/null || KI_SLOTS=0
 
 die() { printf 'kit-info: %s\n' "$*" >&2; exit 2; }
-ka_load
 
 cmd_show() {
   local k
@@ -982,10 +981,10 @@ render_value() {
     *) ka_get "$1" | paste -sd'\t' | sed 's/\t/, /g' ;;
   esac
 }
+declare -A cache=()  # a key's value is the same for every template, so a batch asks once
 cmd_render() {
   local tpl=${1:-} out=${2:-} line key val keep
   [[ -f "$tpl" ]] || die "usage: kit-info render <template> [<out>]"
-  local -A cache=()
   render_line() {
     local l=$1
     while [[ "$l" =~ \{\{([A-Z][A-Z0-9_]*)\}\} ]]; do
@@ -1012,6 +1011,14 @@ cmd_render() {
       render_line "$line" || exit 2
     done < "$tpl"
   } > "${out:-/dev/stdout}"
+}
+# The installer's batch, internal: stdin holds <template> NUL <out> NUL pairs. It stops at the first that fails.
+cmd_render_batch() {
+  local tpl out
+  while IFS= read -r -d '' tpl; do
+    IFS= read -r -d '' out || return 2
+    cmd_render "$tpl" "$out" || return
+  done
 }
 
 # cmd_bug_report [--cmd <text>] [--output-file <file>]: a scrubbed report under <top>/.agent/bug-reports/ (design §11).
@@ -1186,6 +1193,7 @@ case "${1:-}" in
   root) kc_find_root "$PWD" || die "not inside a kit-enabled repo or workspace ($(ka_get ENABLE_MARKER))" ;;
   repos) r=$(kc_find_root "$PWD") || die "not inside a kit-enabled repo or workspace"; kc_repos "$(kc_main "$r")" ;;
   render) shift; cmd_render "$@" ;;
+  _render) cmd_render_batch ;;
   isolation) shift; cmd_isolation "$@" ;;
   specs-ignored) shift; kc_trust_prime_here "${1:-$PWD}" || die "$KC_TRUST_WHY"; cmd_specs_ignored "$@" ;;
   forbidden)
