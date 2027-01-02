@@ -3784,3 +3784,23 @@ Take it up when both hold: B-336's first measurement (core-affected-tests T1) le
 - A signal during `hw_unlock`'s `rm` runs it again from the EXIT trap, which could remove the next holder's lock.
 
 Possible fix: note TERM, INT and HUP until `LOCKED` is set, and ignore them while unlocking, as `lock_acquire` does. `tests/test-speed-same-locks-0-10-0.sh` pins both cases for `kit-status` only.
+
+### B-437: release-check's suite has its own slots when /tmp/claude-<uid> is there but unusable
+- **Kind:** limit · **Size:** S · **Target:** none
+- **Status:** open · **Filed:** 2027-01-01 by lead
+- **Source:** core-suite-speed review B, round 2
+- **Revisit when:** none
+
+`tools/release-check.sh` keeps its suite in the shared directory only when `/tmp/claude-<uid>` is missing or usable. When it exists but can't be used (group-writable, a link, another owner's), its suite gets its own slots and its own gate, so up to twice the limit runs (R14, R20 of core-suite-speed). It never gives a false pass. The line tests only `-d`, and `ts_dir` in `tests/suite.sh` is stricter. By reading, a caller's unusable `CORE_TESTS_DIR` with no such directory does the same.
+
+Found by review B's second round, low, reproduced. Fix tried there, with its tests green: ask `ts_dir` itself which directory it would take, before `TMPDIR` is changed.
+
+### B-438: tests/run.sh: a linked or unreadable folder fails the script list without naming the cause
+- **Kind:** limit · **Size:** S · **Target:** none
+- **Status:** open · **Filed:** 2027-01-01 by lead
+- **Source:** core-suite-speed review B, round 2
+- **Revisit when:** none
+
+Since 0.10.0 `tests/run.sh` also lists the scripts with `find`, and fails when that list and the globs' differ. So a healthy tree fails when `lib/`, a folder in it or a mock's folder is a link to a folder, when any folder under bin, lib, hooks, tests or tools can't be read, or when a script's name isn't valid UTF-8 in a UTF-8 locale. No file in the repo or a release is like that today. It fails safe, but the message ("the list of scripts couldn't be made, or is empty") doesn't name the cause.
+
+Found by review B's second round of core-suite-speed. Possible fix, with the next locked edit of `tests/run.sh`: print the names that only one of the two lists has.
