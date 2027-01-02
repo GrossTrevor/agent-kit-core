@@ -3126,6 +3126,10 @@ One locked file that holds a sum line and has a tab or a newline in its name rep
 
 In S4 of core-0-10-0, on a machine with 8.6 GB and its swap full, the kernel killed one of the eight shellcheck slices that `tests/run.sh` starts at once, while an agent ran the whole shellcheck list beside it. The killed process held about 2 GB. The run then said `not ok - shellcheck` with empty lines and no word about the kill. A full rerun of about 50 minutes was needed. Possible fix: run fewer slices at once, each with fewer files, when little memory is free, and name a slice that died from a signal. In small slices of 12 files, four at once, the whole list took 2 min 20 s.
 
+**Note, 2027-01-01:**
+
+2027-01-01: three of the five out-of-memory incidents since Dec 7 ended with a `shellcheck` of 2.0 to 2.4 GB killed. Measured at 6fac998 with shellcheck -x, one at a time: slices of 40 don't bound the memory, because single files cause it: `bin/kit-info` 3.3 GB, `bin/hawthorne` 1.8 GB, `tests/test-review-r1-0-9-0-report.sh` 1.5 GB. The other 14 of 16 slices stay under 550 MB. Possible fix: never check two of the heavy files at once.
+
 ### B-365: Eval task brief-ask counts a superseded draft as decided
 - **Kind:** follow-up · **Size:** ? · **Target:** none
 - **Status:** open · **Filed:** 2026-12-28 by check-in
@@ -3746,6 +3750,10 @@ Still open:
 
 A possible first step: a small machine-wide register of active runs (repo, kind, since when, process still alive), read by `kit-info` and the front doors, and the same slots offered to `agent-verify`'s steps through one wrapper. Not designed or tried. Related: B-424, B-337, B-357.
 
+**Note, 2027-01-01:**
+
+2027-01-01: try a memory limit per run (`systemd-run --user --scope`) before separate guests. CPU weights only work if every heavy run starts in the same slice.
+
 ### B-435: Run core test files on a second machine the user names
 - **Kind:** idea · **Size:** ? · **Target:** none
 - **Status:** open · **Filed:** 2027-01-01
@@ -3760,3 +3768,7 @@ Assessed that day, not specced:
 - What it would take: a runner over ssh that copies the tree by content, slots on both sides, the same tool versions, results and logs brought back, and a rule for a machine that is asleep, lost halfway or has different tools. A lost machine must never read as a pass. The run's guard and sandbox have to allow the connection, and keys stay the user's.
 
 Take it up when both hold: B-336's first measurement (core-affected-tests T1) leaves `fast` or `full` too slow, and there is a second physical machine to use. Related: B-434, B-336.
+
+**Note, 2027-01-01:**
+
+2027-01-01: by the user's figures the host has 30 GB usable and 12 GB is the ceiling for the dev VM. Another guest on it would compete for the same memory and cores, so this needs separate physical hardware. The user has a Windows desktop, which would need WSL2 or a Linux VM (not tried) and can be asleep or in use. That meets the second condition; the first, T1's result, is still open. Batching `full` runs comes first, since B-336 doesn't shorten them.
