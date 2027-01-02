@@ -3772,3 +3772,15 @@ Take it up when both hold: B-336's first measurement (core-affected-tests T1) le
 **Note, 2027-01-01:**
 
 2027-01-01: by the user's figures the host has 30 GB usable and 12 GB is the ceiling for the dev VM. Another guest on it would compete for the same memory and cores, so this needs separate physical hardware. The user has a Windows desktop, which would need WSL2 or a Linux VM (not tried) and can be asleep or in use. That meets the second condition; the first, T1's result, is still open. Batching `full` runs comes first, since B-336 doesn't shorten them.
+
+### B-436: hawthorne's lock lacks the signal guards that kit-status's has
+- **Kind:** limit · **Size:** S · **Target:** none
+- **Status:** open · **Filed:** 2027-01-01 by lead
+- **Source:** core-suite-speed T3.5
+- **Revisit when:** none
+
+`hw_lock` and `hw_unlock` (`lib/hawthorne/run.sh`) lack the signal guards that `lock_acquire` (`lib/status/store.sh`) has. Found by reading the code while writing T3.5's test, not reproduced:
+- A signal between creating the lock file and setting `LOCKED` leaves the lock behind, and the next `hawthorne` command gives up after 10 s.
+- A signal during `hw_unlock`'s `rm` runs it again from the EXIT trap, which could remove the next holder's lock.
+
+Possible fix: note TERM, INT and HUP until `LOCKED` is set, and ignore them while unlocking, as `lock_acquire` does. `tests/test-speed-same-locks-0-10-0.sh` pins both cases for `kit-status` only.
