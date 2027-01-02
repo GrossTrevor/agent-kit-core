@@ -6,7 +6,8 @@
 # It clones this repo into <scratch>/src at HEAD (only committed work is checked), builds the release there, lays out a
 # scratch kit from tests/mocks/web/kit, syncs the tarball into it (checksums, then the release's own tests/run.sh: about
 # 30 minutes), runs the kit's installer with a scratch HOME and stubbed tools, then enables a scratch git repo. It
-# writes only inside the scratch directory: HOME, XDG and git config all point there, and dist/ is the clone's.
+# writes only inside the scratch directory (HOME, XDG and git config all point there, and dist/ is the clone's), and its
+# suite in the core-tests-<uid> that all suites share.
 # Each step's full output is <scratch>/logs/<step>.log; a failure prints that log's tail.
 # Exit: 0 `release-check: PASS <version> (<n> files, sha256 <sum>)`, 1 `release-check: FAIL <step>: <why>`.
 set -uo pipefail
@@ -17,6 +18,9 @@ ok=0
 cleanup() { if (( ok )) && [[ ${KEEP:-} != 1 ]]; then rm -rf -- "$S"; fi; }
 trap cleanup EXIT
 unset KIT_ADAPTER KIT_DIR   # a caller's adapter must not redirect kit-info, kit-install or kit-enable
+# The suite's shared directory must not follow the TMPDIR below, or it wouldn't share the machine with other suites.
+[[ -n ${CORE_TESTS_DIR:-} || -d /tmp/claude-$EUID ]] || export CORE_TESTS_DIR="${TMPDIR:-/tmp}"
+export CORE_TESTS_FORCE=1   # a release is never proved by a suite that skipped (core-suite-speed R8)
 mkdir -p "$S/logs" "$S/home" "$S/xdg" "$S/stubs" "$S/tmp"
 export HOME="$S/home" XDG_CONFIG_HOME="$S/xdg" XDG_DATA_HOME="$S/xdg-data" XDG_CACHE_HOME="$S/xdg-cache" TMPDIR="$S/tmp"
 export GIT_CONFIG_GLOBAL="$S/gitconfig" GIT_CONFIG_SYSTEM=/dev/null GIT_CONFIG_NOSYSTEM=1

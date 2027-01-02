@@ -99,6 +99,7 @@ EOF
 {
   printf '#!/usr/bin/env bash\nDOCKER_LOG=%q\nSEQ=%q\nFAILS=%q\n' "$DOCKER_LOG" "$SEQ" "$WORK/docker-fails"
   cat <<'EOF'
+[[ "${1:-}" != version ]] || { echo 99.0.2; exit 0; }
 args=() prev="" f=""
 for a in "$@"; do
   if [[ "$prev" == -f ]]; then f=$a; args+=(F); else args+=("$a"); fi

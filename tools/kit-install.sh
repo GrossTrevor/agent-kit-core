@@ -53,7 +53,6 @@ unset KIT_ADAPTER
 CORE_HOME=$SRC_CORE
 # shellcheck source=../lib/adapter.sh
 . "$SRC_CORE/lib/adapter.sh"
-ka_load
 [[ $KIT_DIR == "$SRC_KIT" ]] || ki_die "the adapter resolves to $KIT_DIR, not $SRC_KIT"
 # shellcheck source=../lib/install/settings.sh
 . "$SRC_CORE/lib/install/settings.sh"
@@ -136,7 +135,23 @@ cleanup() {
   rm -rf -- "$SCRATCH"; [[ -z $STAGE ]] || rm -rf -- "$STAGE"
 }
 trap cleanup EXIT
+# One kit-info renders many templates. A batch that fails is ignored or thrown away, and the file-by-file renders below
+# run as if it never had, so the message, its order and what is already placed don't depend on it.
+dry_list() {
+  local f d
+  for f in "$SRC_CORE"/rules/*.md "$SRC_CORE"/agents/*.md; do
+    [[ ! -f $f ]] || printf '%s\0/dev/null\0' "$f" || return 1
+  done
+  for d in "$SRC_CORE"/skills/*/; do
+    [[ ! -d $d ]] || find "${d%/}" -type f -name '*.md' -printf '%p\0/dev/null\0' || return 1
+  done
+}
+DRY=0
+if dry_list > "$SCRATCH/dry" && "$SRC_CORE/bin/kit-info" _render < "$SCRATCH/dry" >/dev/null 2>&1; then DRY=1; fi
+declare -a TPLS=()  # each template under core/ and its output's path: the write phase's batch
 render() {  # render <template> <out>
+  TPLS+=("${1#"$SRC_CORE"/}" "${2#"$SCRATCH"/}")
+  (( ! DRY )) || return 0
   mkdir -p -- "$(dirname -- "$2")" || ki_die "can't write the scratch directory"
   "$SRC_CORE/bin/kit-info" render "$1" "$2" </dev/null 2>"$SCRATCH/err" ||
     ki_die "the template $1 doesn't render: $(cat "$SCRATCH/err")"
@@ -317,8 +332,16 @@ esac
 # 4. The core's rules, rendered with the installed copy's kit-info, so @KIT@ is the installed path (R9).
 step=4
 mkdir -p -- "$IH/rules" || ki_die "step $step: can't create $IH/rules"
+OUT=$SCRATCH/out
+declare -a pairs=() dirs=()
+for (( i = 0; i < ${#TPLS[@]}; i += 2 )); do
+  pairs+=("$IH/core/${TPLS[i]}" "$OUT/${TPLS[i+1]}") dirs+=("$OUT/${TPLS[i+1]%/*}")
+done
+{ mkdir -p -- "${dirs[@]}" && printf '%s\0' "${pairs[@]}" |
+  env -u CORE_HOME -u KIT_ADAPTER "$IH/core/bin/kit-info" _render >/dev/null 2>&1; } || rm -rf -- "$OUT"
 for f in "$IH"/core/rules/*.md; do
   [[ -f $f ]] || continue
+  { [[ ! -d $IH/rules/${f##*/} ]] && cp -- "$OUT/rules/${f##*/}" "$IH/rules/${f##*/}" 2>/dev/null; } ||
   kinfo render "$f" "$IH/rules/${f##*/}" 2>"$SCRATCH/err" || ki_die "step $step: rendering $f failed: $(cat "$SCRATCH/err")"
 done
 S_INST+=("$(ki_tilde "$IH") (the kit, its rules rendered into rules/)")
@@ -332,7 +355,7 @@ fi
 
 # 5. Agents and skills (R15, R16), placed through the manifest (R18, R19), then the prune (R20).
 step=5
-OUT=$SCRATCH/out PLACED=$SCRATCH/placed MAN=$CFG/installed.sha256
+PLACED=$SCRATCH/placed MAN=$CFG/installed.sha256
 : > "$PLACED" || ki_die "step $step: can't write the scratch directory"
 # The Codex block's body, built once: the Codex block (step 7), each block item and each header item hold the same
 # body, even when INSTALL_CODEX_RULES is empty. It is written only under $SCRATCH.
@@ -379,7 +402,8 @@ for f in "$IH"/core/agents/*.md; do
   [[ -f $f ]] || continue
   n=$(dest_name AGENT "$(basename "$f" .md)") || exit 1
   mkdir -p -- "$OUT/agents" || ki_die "step $step: can't write the scratch directory"
-  kinfo render "$f" "$OUT/agents/$n.md" 2>"$SCRATCH/err" || ki_die "step $step: rendering $f failed: $(cat "$SCRATCH/err")"
+  [[ -f $OUT/agents/$n.md ]] ||
+    kinfo render "$f" "$OUT/agents/$n.md" 2>"$SCRATCH/err" || ki_die "step $step: rendering $f failed: $(cat "$SCRATCH/err")"
   place "$OUT/agents/$n.md" "$HOME/.claude/agents/$n.md"
 done
 for d in "$IH"/core/skills/*/; do
@@ -389,7 +413,7 @@ for d in "$IH"/core/skills/*/; do
     rel=${f#"$d"/} o=$OUT/skills/$n/${f#"$d"/}
     mkdir -p -- "$(dirname -- "$o")" || ki_die "step $step: can't write the scratch directory"
     if [[ $f == *.md ]]; then
-      kinfo render "$f" "$o" 2>"$SCRATCH/err" || ki_die "step $step: rendering $f failed: $(cat "$SCRATCH/err")"
+      [[ -f $o ]] || kinfo render "$f" "$o" 2>"$SCRATCH/err" || ki_die "step $step: rendering $f failed: $(cat "$SCRATCH/err")"
     else cp -p -- "$f" "$o" || ki_die "step $step: can't read $f"; fi
     place "$o" "$HOME/.claude/skills/$n/$rel"
   done < <(find "$d" -type f -print0 | LC_ALL=C sort -z)

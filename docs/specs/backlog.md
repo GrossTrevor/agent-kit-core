@@ -3126,6 +3126,10 @@ One locked file that holds a sum line and has a tab or a newline in its name rep
 
 In S4 of core-0-10-0, on a machine with 8.6 GB and its swap full, the kernel killed one of the eight shellcheck slices that `tests/run.sh` starts at once, while an agent ran the whole shellcheck list beside it. The killed process held about 2 GB. The run then said `not ok - shellcheck` with empty lines and no word about the kill. A full rerun of about 50 minutes was needed. Possible fix: run fewer slices at once, each with fewer files, when little memory is free, and name a slice that died from a signal. In small slices of 12 files, four at once, the whole list took 2 min 20 s.
 
+**Note, 2027-01-01:**
+
+2027-01-01: three of the five out-of-memory incidents since Dec 7 ended with a `shellcheck` of 2.0 to 2.4 GB killed. Measured at 6fac998 with shellcheck -x, one at a time: slices of 40 don't bound the memory, because single files cause it: `bin/kit-info` 3.3 GB, `bin/hawthorne` 1.8 GB, `tests/test-review-r1-0-9-0-report.sh` 1.5 GB. The other 14 of 16 slices stay under 550 MB. Possible fix: never check two of the heavy files at once.
+
 ### B-365: Eval task brief-ask counts a superseded draft as decided
 - **Kind:** follow-up · **Size:** ? · **Target:** none
 - **Status:** open · **Filed:** 2026-12-28 by check-in
@@ -3565,3 +3569,238 @@ On 0.9.1 the shell guard took 88.8 s on one line of 100,000 unclosed `$(` follow
 - **Revisit when:** none
 
 `spec_cat` and `hw_spec_found` return the same status for "not there" and "git failed". When a change spec's file is not on disk and reading it from its ship branch or the base fails, the change check prints nothing instead of "didn't run" (`pc__live` in `lib/plan-change.sh`, R5 of core-0-10-0-change).
+
+### B-414: An unreadable adapter.conf loads as the defaults, and the guards' adapter check passes it
+- **Kind:** limit · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2027-01-01
+- **Source:** core-suite-speed T3.2
+- **Revisit when:** none
+
+When `adapter.conf` exists but can't be read, `ka_load` (`lib/adapter.sh`) prints bash's "Permission denied", returns 0 and leaves every key at its default, with `KA_FILE` set and `KA_BAD` empty. `kh_adapter_ok` (`lib/kit-common.sh`) refuses only an empty `KA_FILE` or a bad line, so it passes and the guards go on without the kit's own rules. AGENTS.md wants a guard to fail closed. Seen on 2027-01-01 in a scratch copy for the load and the two conditions; no guard hook was run on it. core-suite-speed keeps today's behaviour (R13, R26), and its `tests/test-speed-same-adapter-0-10-0.sh` pins the load's exit code and message, so the fix belongs in `kh_adapter_ok`, or needs that test edited.
+
+### B-415: An adapter reads differently by locale
+- **Kind:** idea · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2027-01-01
+- **Source:** core-suite-speed T3.2
+- **Revisit when:** none
+
+`ka_load` matches blanks with `[[:space:]]` in the caller's locale. In UTF-8 an em space counts as a blank, and a line with an invalid byte can become a bad line; in the C locale neither happens. So one adapter can load in a terminal and be refused in a hook, or the reverse. Found by core-suite-speed's T3.2 test-writer, which pins today's behaviour in `tests/test-speed-same-adapter-0-10-0.sh`.
+
+### B-416: The shell guard refused a heredoc that only wrote a test file
+- **Kind:** kit-issue · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2027-01-01
+- **Versions:** core 0.9.1, web-agent-kit 2026.12.27
+- **Source:** core-suite-speed T3.4
+- **Revisit when:** none
+
+A test-writer's Bash call that wrote a whole test file as a heredoc was refused on 2027-01-01 as "puts the user's own Hawthorne or Moab command behind a scheduler or into an environment with CLAUDECODE cleared or set". By its account the test only runs `hawthorne questions` and never names CLAUDECODE; it has the words hawthorne, moab, probe and env near each other. Which of them matched wasn't found out, and the refused text wasn't kept. It cost one agent run (about 20 minutes). The workaround is the known one: write the file with the file tools. Guard of the installed release, web-agent-kit.
+
+### B-417: owner_branch keeps a failed answer for the process, and spec_cat reads a failed git as absent
+- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2027-01-01
+- **Source:** core-suite-speed T3.4
+- **Revisit when:** none
+
+`owner_branch` (`lib/status/store.sh`) keeps its answer in a file under `$CTX` for the whole process, a failed git or jq call included (status 2 with the fallback branch). A recorded branch that is deleted, or a git that failed once, is then answered from the file until a claim or a start clears it. It fails closed for writers, which refuse on 2. Also `spec_cat` takes a failed git as "not on the branch" and may read main's copy, so `sync` could import main's older plan (compare B-413). Both were read in the code by core-suite-speed's T3.4 test-writer and not reproduced: confirm with a run first.
+
+### B-418: The suite fingerprint doesn't cover shellcheck settings from outside the core
+- **Kind:** limit · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2027-01-01
+- **Source:** core-suite-speed T1.1
+- **Revisit when:** none
+
+The fingerprint of a vendored core (`ts__hash`, `tests/suite.sh`) covers the files and the versions of bash, git, jq and shellcheck. It doesn't cover shellcheck settings from outside the core: `SHELLCHECK_OPTS`, or a `.shellcheckrc` above the copy or in the home directory, can loosen the shellcheck run that a pass record then stands for. Other tools the tests use (awk, sed, coreutils, flock) aren't covered either, by the spec's choice. Found by core-suite-speed's T1.1 implementer, by reading.
+
+### B-419: An unusable CORE_TESTS_DIR falls back silently
+- **Kind:** limit · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2027-01-01
+- **Source:** core-suite-speed T1.1
+- **Revisit when:** none
+
+When `CORE_TESTS_DIR` names a directory that can't be used (missing, a link, open to others, relative), `ts_dir` (`tests/suite.sh`) goes on to `/tmp/claude-<uid>` and says nothing, as core-suite-speed's design orders. A test or a hand run that means to stay apart can so reach the real shared directory: it happened once while T1.1 was built. A warning line would do, or a refusal when the variable is set and unusable.
+
+### B-420: ka_unquote_to returns random bytes for a broken UTF-8 value with a backslash
+- **Kind:** limit · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2027-01-01
+- **Source:** core-suite-speed T3.2
+- **Revisit when:** none
+
+In bash 5.3.9 with a UTF-8 locale, `ka_unquote_to` (`lib/adapter.sh`) returns random bytes, different on each call, for a value that holds a lone lead byte followed by a backslash (octal 303, then `\`). It looks like a fault of bash itself, and it predates core-suite-speed. No real adapter should hold such a value. `tests/test-speed-same-adapter-0-10-0.sh` builds random adapters that can contain it: its default seed passes, but another `SPEED_SEED` could fail for no real reason. Found by T3.2's implementer while fuzzing.
+
+### B-421: Skip readlink in the adapter load when no part of the path is a link
+- **Kind:** idea · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2027-01-01
+- **Source:** core-suite-speed T3.2
+- **Revisit when:** none
+
+Each adapter load runs `readlink -f` on the adapter's path, about 3 to 4 ms of it on a loaded machine (T3.2's profile). It could be skipped when no part of the path is a symlink. `tests/test-speed-same-adapter-0-10-0.sh` has a linked file but no case for a linked directory on the way, so that needs a new test first.
+
+### B-422: Briefs give each subagent its own scratch directory
+- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2027-01-01
+- **Source:** core-suite-speed T3.2
+- **Revisit when:** none
+
+Subagents of one session share the session's scratchpad and temp directory. In core-suite-speed two implementers overwrote each other's scratch files (`mut2.py`, a `v/` folder), one lost four test totals to it and had to run them again, and its `rm -rf` of a shared folder could have removed another agent's work. Each brief should give its agent its own subdirectory (a line in `kit-info brief template`, or in the test-writer's and implementer's text).
+
+### B-423: Exit checks after ts_times_write in the locked record test can't fail
+- **Kind:** limit · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2027-01-01
+- **Source:** core-suite-speed T1.1
+- **Revisit when:** none
+
+In the locked `tests/test-suite-record-0-10-0.sh` the `TIMES` snippet ends in a `printf`, so the `code ... 0` checks after `ts_times_write` see that printf's status and can't fail on the function's own. `tests/test-suite-record-faults-0-10-0.sh` keeps the status in its own copy of the snippet, and the locked file's four-writers case checks it too, so the function is covered; the checks named in the locked file just prove less than they say. Fixing them is an edit for the user.
+
+### B-424: A free slot goes to whichever queued file asks next
+- **Kind:** limit · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2027-01-01
+- **Source:** core-suite-speed T1.2
+- **Revisit when:** none
+
+With more than one suite on the machine, a slot that comes free goes to whichever queued file asks next (`ts_run`, `tests/suite.sh`), not to the one that has waited longest. Queued files back off to 0.8 s, so a suite that starts later can get ahead of one that has waited a while. Nothing starves for good while suites end, and core-suite-speed asks for no order between ordinary files (R14, R20). A queue per machine would make it fair.
+
+### B-425: hawthorne questions reads the ship branch's committed copy over newer or edited files
+- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2027-01-01
+- **Source:** core-suite-speed T3.4
+- **Revisit when:** none
+
+`hawthorne questions <slug>` reads the spec from `ship/<slug>`'s committed copy, even when that branch is checked out with uncommitted edits, when main's copy is newer, or when a stage branch holds the live one. `kit-status` reads the edited or newer copy in the same layouts, so the two can disagree. Pinned as today's behaviour in `tests/test-speed-same-lookups-0-10-0.sh` (layouts edited, behind and stage), so a change here needs that test edited by the user. Found by core-suite-speed's T3.4 test-writer.
+
+### B-426: decision add starts a second log on a branch without the spec
+- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2027-01-01
+- **Source:** core-suite-speed T3.4
+- **Revisit when:** none
+
+On a branch that doesn't hold the spec, `kit-status decision add` starts a new `decisions.md` although the base has one, which forks the log and can reuse a D-n. `dec_write_guard` (`lib/status/decisions.sh`) is meant to refuse a write that forks it. Pinned as today's behaviour in `tests/test-speed-same-lookups-0-10-0.sh`, so a fix needs that test edited by the user. Found by core-suite-speed's T3.4 test-writer on the mock kits.
+
+### B-427: spec_exists_anywhere ignores the base and returns 128
+- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2027-01-01
+- **Source:** core-suite-speed T3.4
+- **Revisit when:** none
+
+`spec_exists_anywhere` (`lib/status/store.sh`) doesn't look at the base branch, and it returns git's 128 when only the base has the spec, where its callers expect 0 or 1. Left out of `tests/test-speed-same-lookups-0-10-0.sh`, so nothing pins it. Found by core-suite-speed's T3.4 test-writer.
+
+### B-428: The notifier's mkdir lock isn't exclusive with uutils coreutils
+- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2027-01-01
+- **Source:** core-suite-speed T2
+- **Revisit when:** none
+
+`mkdir` isn't exclusive in uutils coreutils 0.10.0, which Ubuntu now ships: with three callers racing for one name, two or more succeeded in 95 of 200 rounds (2027-01-01, this machine), and a file made under `set -C` in 0 of 200. `lib/notify.sh` (about line 79) takes its lock with `mkdir`, so two notifiers can both hold it and a push could go out twice; that effect wasn't reproduced. Use `kc_lock_try` (`lib/common.sh`) or the same `set -C` form. `kc_lock_try`, and so the locks of `kit-status` and `hawthorne`, already use `set -C`. Kits and other repos on such a machine should be checked for `mkdir` locks too. Found by core-suite-speed's T2 test-writer.
+
+### B-429: eq in tests/lib.sh overwrites $out when it fails
+- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2027-01-01
+- **Source:** core-suite-speed T2
+- **Revisit when:** none
+
+`eq` in `tests/lib.sh` overwrites `$out` when it fails, so the later checks of the same case read the wrong text, and a failure can hide the next ones or make false ones. `tests/test-suite-run-0-10-0.sh` has its own `eq` for that reason. The fix (a local, or saving and restoring `$out`) is an edit to a locked file, so it's the user's. Found by core-suite-speed's T2 test-writer.
+
+### B-430: suite-run's no-TEST_JOBS case depends on which file starts first
+- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2027-01-01
+- **Source:** core-suite-speed T2
+- **Revisit when:** none
+
+In `tests/test-suite-run-0-10-0.sh`, the case "no TEST_JOBS" catches a default of 1 only sometimes (2 of 5 tries): which file starts first depends on the times left by the run before it. It should delete `times.tsv` first. Correct code never failed it, so it can only miss a fault. The file is locked, so the fix is the user's or goes in a new test file. Found by core-suite-speed's T2 implementer.
+
+### B-431: A bash older than 4.3 runs the core suite one file at a time
+- **Kind:** limit · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2027-01-01
+- **Source:** core-suite-speed T2
+- **Revisit when:** none
+
+With a bash older than 4.3, `tests/run.sh` runs the suite one file at a time once core-suite-speed's patch is in, because that bash has no `wait -n`. Before, it started every file at once there although `jobs` was 1, so the suite gets slower on such a machine (macOS's own bash 3.2, for one). That bash also still stops at `mapfile` when shellcheck is on PATH, as today. Reasoned and simulated, never run on an old bash.
+
+### B-432: kit-status --check still repeats lookups outside view_json
+- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2027-01-01
+- **Source:** core-suite-speed T3.4
+- **Revisit when:** none
+
+After core-suite-speed's T3.4, `kit-status --check` on a fixture of 3 specs still makes 82 git and 147 jq calls. What repeats is outside `view_json`, which T3.4 was limited to: `lib/status/check.sh`'s own calls, `phase_rank`'s jq (12 times) and `ship_elsewhere`. `kc__config_paths` (`lib/common.sh`) also asks `main_root` once for each missing `REPO_CONFIG` file, about 3 ms in all. And `hawthorne questions` reads `plan.md` in three separate groups. Numbers from T3.4's implementer. Only worth doing if `--check` feels slow: a stale answer there is worse than a slow one.
+
+### B-433: After a 20-minute wait, later files can run beside healthy ones
+- **Kind:** limit · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2027-01-01
+- **Source:** core-suite-speed review A
+- **Revisit when:** none
+
+After an "alone" test file, or an ordinary one, has given up its 20-minute wait for a hung file, the suite keeps a marker for that kind until a file of that kind next gets the gate (`ts_run`, `tests/suite.sh`). If the hung file has ended by then but healthy files hold the gate at that moment, the next files of that kind run beside them at once, every one until one of them gets the gate (the second look at review A saw all three "alone" files do it, with the marker set by hand). The likeliest case is the second or third "alone" file after the first gave up, and the cost is a measuring test that may fail on a busy machine, never a false pass. It takes a file hung for 20 minutes first. Closing it needs to know who holds the gate. Found in core-suite-speed's fix round for review A.
+
+### B-434: Several runs on one machine at once, without interfering
+- **Kind:** idea · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2027-01-01
+- **Source:** the user, 2027-01-01, during core-suite-speed
+- **Revisit when:** none
+
+The user's need (2027-01-01): several runs on one machine at the same time, without interfering. That day a Hawthorne run in another kit's repo and the core-suite-speed lead shared 8 cores, and neither knew of the other. The lead's agents ran tests beside the run for hours, and a timed baseline had to be stopped when the user mentioned the run.
+
+core-suite-speed closes part of it: whole core suites share one limit for the machine, and the files that measure time run alone among them (R14, R20). It reaches a kit only once the release is synced there.
+
+Still open:
+- Work that takes no slot: a test file run by path (what agents mostly do), the other steps of `agent-verify` (type checks, builds, a repo's own tests), e2e services, installs.
+- Nothing says a run is active elsewhere on the machine. A lead, `moab prep` and release-check could ask before heavy or timed work, and say so or wait. Today each run's state is only in its own repo.
+- No priority: an unattended run should come before attended background work.
+- Tests with tight time limits fail on a busy machine (B-332 was one). Each needs a limit that holds under load, or the "alone" group.
+- Timing needs a quiet machine. A way to reserve it for a stretch, which the others respect, would replace asking the user.
+
+A possible first step: a small machine-wide register of active runs (repo, kind, since when, process still alive), read by `kit-info` and the front doors, and the same slots offered to `agent-verify`'s steps through one wrapper. Not designed or tried. Related: B-424, B-337, B-357.
+
+**Note, 2027-01-01:**
+
+2027-01-01: try a memory limit per run (`systemd-run --user --scope`) before separate guests. CPU weights only work if every heavy run starts in the same slice.
+
+### B-435: Run core test files on a second machine the user names
+- **Kind:** idea · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2027-01-01
+- **Source:** the user, 2027-01-01
+- **Revisit when:** none
+
+The user's idea (2027-01-01, proposed for 0.10.2): hand core test files to a second machine that the user names, local or remote, with a queue, and start it on demand. In the user's case that would be another Proxmox guest on the same host.
+
+Assessed that day, not specced:
+- A guest on the same host adds little speed. This VM has 8 virtual cores. The processor is a Ryzen 7 8745HS, which has 8 real cores and 16 threads (from general knowledge, not read on the host), so the rest are second threads of the same cores. A few more virtual cores for this VM would reach them with no code.
+- On another physical machine it could about double the capacity for full suites, the only thing that does.
+- What it would take: a runner over ssh that copies the tree by content, slots on both sides, the same tool versions, results and logs brought back, and a rule for a machine that is asleep, lost halfway or has different tools. A lost machine must never read as a pass. The run's guard and sandbox have to allow the connection, and keys stay the user's.
+
+Take it up when both hold: B-336's first measurement (core-affected-tests T1) leaves `fast` or `full` too slow, and there is a second physical machine to use. Related: B-434, B-336.
+
+**Note, 2027-01-01:**
+
+2027-01-01: by the user's figures the host has 30 GB usable and 12 GB is the ceiling for the dev VM. Another guest on it would compete for the same memory and cores, so this needs separate physical hardware. The user has a Windows desktop, which would need WSL2 or a Linux VM (not tried) and can be asleep or in use. That meets the second condition; the first, T1's result, is still open. Batching `full` runs comes first, since B-336 doesn't shorten them.
+
+### B-436: hawthorne's lock lacks the signal guards that kit-status's has
+- **Kind:** limit · **Size:** S · **Target:** none
+- **Status:** open · **Filed:** 2027-01-01 by lead
+- **Source:** core-suite-speed T3.5
+- **Revisit when:** none
+
+`hw_lock` and `hw_unlock` (`lib/hawthorne/run.sh`) lack the signal guards that `lock_acquire` (`lib/status/store.sh`) has. Found by reading the code while writing T3.5's test, not reproduced:
+- A signal between creating the lock file and setting `LOCKED` leaves the lock behind, and the next `hawthorne` command gives up after 10 s.
+- A signal during `hw_unlock`'s `rm` runs it again from the EXIT trap, which could remove the next holder's lock.
+
+Possible fix: note TERM, INT and HUP until `LOCKED` is set, and ignore them while unlocking, as `lock_acquire` does. `tests/test-speed-same-locks-0-10-0.sh` pins both cases for `kit-status` only.
+
+### B-437: release-check's suite has its own slots when /tmp/claude-<uid> is there but unusable
+- **Kind:** limit · **Size:** S · **Target:** none
+- **Status:** open · **Filed:** 2027-01-01 by lead
+- **Source:** core-suite-speed review B, round 2
+- **Revisit when:** none
+
+`tools/release-check.sh` keeps its suite in the shared directory only when `/tmp/claude-<uid>` is missing or usable. When it exists but can't be used (group-writable, a link, another owner's), its suite gets its own slots and its own gate, so up to twice the limit runs (R14, R20 of core-suite-speed). It never gives a false pass. The line tests only `-d`, and `ts_dir` in `tests/suite.sh` is stricter. By reading, a caller's unusable `CORE_TESTS_DIR` with no such directory does the same.
+
+Found by review B's second round, low, reproduced. Fix tried there, with its tests green: ask `ts_dir` itself which directory it would take, before `TMPDIR` is changed.
+
+### B-438: tests/run.sh: a linked or unreadable folder fails the script list without naming the cause
+- **Kind:** limit · **Size:** S · **Target:** none
+- **Status:** open · **Filed:** 2027-01-01 by lead
+- **Source:** core-suite-speed review B, round 2
+- **Revisit when:** none
+
+Since 0.10.0 `tests/run.sh` also lists the scripts with `find`, and fails when that list and the globs' differ. So a healthy tree fails when `lib/`, a folder in it or a mock's folder is a link to a folder, when any folder under bin, lib, hooks, tests or tools can't be read, or when a script's name isn't valid UTF-8 in a UTF-8 locale. No file in the repo or a release is like that today. It fails safe, but the message ("the list of scripts couldn't be made, or is empty") doesn't name the cause.
+
+Found by review B's second round of core-suite-speed. Possible fix, with the next locked edit of `tests/run.sh`: print the names that only one of the two lists has.

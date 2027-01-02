@@ -25,6 +25,27 @@ e2e_compose_file() {
   return 1
 }
 
+# R22-R24. Both streams go to files: a $( ) would wait for any child of docker that outlives the kill and holds the
+# pipe. A client that ignores TERM is killed 2 s later, so a timeout is 124 or 137; only the elapsed time tells it
+# from a docker that something else killed.
+e2e_docker_answers() {
+  local d why="" rc=0 t0
+  local -a lim=()
+  need docker || return 1
+  ! command -v timeout >/dev/null 2>&1 || lim=(timeout -k 2 10)
+  d=$(mktemp -d) || { echo "couldn't make a temporary directory to ask docker"; return 1; }
+  t0=$SECONDS
+  "${lim[@]}" docker version --format '{{.Server.Version}}' >"$d/out" 2>"$d/err" || rc=$?
+  if (( rc == 0 )) && grep -q '[^[:space:]]' "$d/out"; then rm -rf "$d"; return 0; fi
+  if (( ${#lim[@]} && (rc == 124 || rc == 137) && SECONDS - t0 >= 10 )); then why="docker didn't answer within 10 s"
+  else why=$(grep -m1 '[^[:space:]]' "$d/err"); fi
+  rm -rf "$d"
+  printf '%s\n' "${why:-docker version gave no server version (exit $rc)}"
+  [[ -z "${SANDBOX_RUNTIME:-}" ]] ||
+    echo "The likely cause is Claude Code's sandbox: run \`agent-verify e2e\` from your own shell."
+  return 1
+}
+
 e2e_start_services() { cd "$ROOT" && docker compose -f "$ROOT/$1" up -d --wait; }
 
 e2e_run_modules() {
@@ -78,7 +99,7 @@ mode_e2e() {
   fw=$KS_VALUE
   [[ -z "${E2E_EVIDENCE_REGEX:-}" ]] || TEST_EVIDENCE_REGEX=$E2E_EVIDENCE_REGEX
   if compose=$(e2e_compose_file); then
-    step extra "docker works" need docker
+    step extra "docker works" e2e_docker_answers
     step extra "start dev services ($compose)" e2e_start_services "$compose"
   fi
   if [[ -n "${E2E_CMD:-}" ]]; then
