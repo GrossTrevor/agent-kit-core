@@ -341,7 +341,7 @@ done
   env -u CORE_HOME -u KIT_ADAPTER "$IH/core/bin/kit-info" _render >/dev/null 2>&1; } || rm -rf -- "$OUT"
 for f in "$IH"/core/rules/*.md; do
   [[ -f $f ]] || continue
-  cp -- "$OUT/rules/${f##*/}" "$IH/rules/${f##*/}" 2>/dev/null ||
+  { [[ ! -d $IH/rules/${f##*/} ]] && cp -- "$OUT/rules/${f##*/}" "$IH/rules/${f##*/}" 2>/dev/null; } ||
   kinfo render "$f" "$IH/rules/${f##*/}" 2>"$SCRATCH/err" || ki_die "step $step: rendering $f failed: $(cat "$SCRATCH/err")"
 done
 S_INST+=("$(ki_tilde "$IH") (the kit, its rules rendered into rules/)")
