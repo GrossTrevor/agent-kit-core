@@ -34,8 +34,9 @@ kc_find_root() {
     done
   fi
   r=$(repo_root "$d") || return 1
-  m=$(main_root "$r")
-  [[ -f "$r/$marker" || -f "$m/$marker" ]] || return 1
+  if [[ ! -f "$r/$marker" ]]; then  # the main checkout is asked for only when the root can't answer
+    m=$(main_root "$r"); [[ -f "$m/$marker" ]] || return 1
+  fi
   echo "$r"
 }
 # kc_main <root>: where state lives: the main checkout in repo mode, the workspace root otherwise.
@@ -103,6 +104,7 @@ kc_trust_prime() {  # kc_trust_prime <root>
 kc_trust_prime_here() {  # kc_trust_prime_here <dir>: kc_trust_prime on the kit root for <dir> and its main, when the kit is on there
   local r m
   r=$(kc_find_root "$1" 2>/dev/null) || return 0
+  ka_has kit_config_file || return 0
   m=$(kc_main "$r")
   kc_trust_prime "$m" || return 2
   [[ "$m" == "$r" ]] || kc_trust_prime "$r"
