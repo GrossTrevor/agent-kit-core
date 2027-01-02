@@ -31,15 +31,11 @@ that the slowest "after" beats the fastest "before". Every command gave the same
 | T3.4 | 5 × `kit-status --check` | 5.05 s | 4.46 s | -11.7% | 4.46 / 5.03 | yes |
 | T3.4 | `test-hawthorne-report-numbers.sh` (836 tests) | 170.32 s | 143.93 s | -15.5% | 143.96 / 170.25 | yes |
 | T3.4 | `test-plan-pins-review-r1-0-9-0.sh` (517 tests) | 176.98 s | 174.79 s | -1.2% | 174.93 / 176.96 | yes, small |
+| T3.5 | 8 parallel `kit-status set … start`, five rounds | 4.30 s | 2.14 s | -50.2% | 2.25 / 4.30 | yes |
+| T3.5 | `test-locks.sh` (17 tests) | 9.34 s | 6.98 s | -25.3% | 7.02 / 9.30 | yes |
 
-Each part was timed on top of the ones above it. All three are merged, since the plan drops a part only when no target gains. T3.2's gain is about 5 ms
+Each part was timed on top of the ones above it. All four are merged, since the plan drops a part only when no target gains. T3.2's gain is about 5 ms
 a command, too small to show on its test file.
 
-**T3.5, measured before it was built.** A throwaway trial waited 0.02 s between tries instead of 0.1 s:
-
-| target | before | trial | change | slowest trial / fastest before |
-|---|---|---|---|---|
-| 8 parallel `kit-status set … start`, five rounds | 4.50 s | 2.29 s | -49.1% | 2.37 / 4.49 |
-| `test-locks.sh` (17 tests) | 10.10 s | 7.61 s | -24.7% | 7.69 / 10.07 |
-
-That is over the plan's 5% line on both targets, so T3.5 gets built. The built version is timed again before its merge.
+T3.5 had to show first that lock waits matter (the plan's line is 5% of both targets). A throwaway trial that waited 0.02 s between tries instead of 0.1 s
+took the same two targets from 4.50 to 2.29 s and from 10.10 to 7.61 s, so it was built.
