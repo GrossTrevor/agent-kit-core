@@ -86,9 +86,10 @@ hw_verify() { ( cd "$MAIN" && "${HW_VERIFY[@]}" "$@" ); }
 
 hw_lock() {  # kc_lock_try (lib/common.sh); the run has one lead, but the supervisor and `hawthorne stop` write too
   local l="$HW_DIR/.lock" i
-  for (( i = 0; i < 100; i++ )); do
+  # Most holders are brief, so the first waits are short: 25 x 0.02 s + 95 x 0.1 s, still 10 s in all.
+  for (( i = 0; i < 120; i++ )); do
     if kc_lock_try "$l"; then LOCKED=$l; return 0; fi
-    sleep 0.1
+    if (( i < 25 )); then sleep 0.02; else sleep 0.1; fi
   done
   die "another hawthorne holds $l. If none is running, remove it: $(kc_lock_remove_cmd "$l")"
 }
