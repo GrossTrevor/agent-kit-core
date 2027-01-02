@@ -140,11 +140,13 @@ KA_ORDER=(); KA_UNKNOWN=(); KA_BAD=(); KA_FILE=""; KA_SH=""; KIT_DIR=""
 ka_unquote() { ka_unquote_to "$1"; printf '%s' "$KA_V"; }
 ka_unquote_to() {  # sets KA_V to one value as written after KEY=: "..." or '...' kept whole, else a trailing " # comment" dropped
   local v=$1
-  v=${v#"${v%%[![:space:]]*}"}; v=${v%"${v##*[![:space:]]}"}
+  # Every core command runs this once a line and bash's trims are slow, so each runs only where it can change v.
+  [[ $v != [[:space:]]* ]] || v=${v#"${v%%[![:space:]]*}"}
+  [[ $v != *[[:space:]] ]] || v=${v%"${v##*[![:space:]]}"}
   if [[ "$v" == \"*\" && ${#v} -ge 2 ]]; then v=${v:1:${#v}-2}; v=${v//\\\"/\"}
   elif [[ "$v" == \'*\' && ${#v} -ge 2 ]]; then v=${v:1:${#v}-2}
-  else v=${v%%[[:space:]]#*}; v=${v%"${v##*[![:space:]]}"}; fi
-  v=${v//@KIT@/"$KIT_DIR"}; v=${v//@CORE@/"$CORE_HOME"}
+  elif [[ $v == *'#'* ]]; then v=${v%%[[:space:]]#*}; v=${v%"${v##*[![:space:]]}"}; fi
+  [[ $v != *@* ]] || { v=${v//@KIT@/"$KIT_DIR"}; v=${v//@CORE@/"$CORE_HOME"}; }
   KA_V=$v
 }
 
@@ -154,7 +156,7 @@ ka_load() {  # reads the defaults, then the adapter; safe to call more than once
   for e in "${KA_KEYS[@]}"; do
     key=${e%%|*}; e=${e#*|}; kind=${e%%|*}; e=${e#*|}
     # The default may itself hold |, so the description is what follows the last |.
-    doc=${e##*|}; def=${e%|*}
+    def=${e%|*}; doc=${e#"$def|"}  # not ${e##*|}, which is slow on a long description
     KA_KIND[$key]=$kind; KA_DOC[$key]=$doc; KA_ORDER+=("$key")
     if [[ "$kind" == s ]]; then KA_DEFAULT[$key]=$def; else KA_DEFAULT[$key]=${def//|/$'\n'}; fi
   done
@@ -165,8 +167,11 @@ ka_load() {  # reads the defaults, then the adapter; safe to call more than once
     [[ -f "${KA_FILE%/*}/adapter.sh" ]] && KA_SH="${KA_FILE%/*}/adapter.sh"
     while IFS= read -r line || [[ -n "$line" ]]; do
       n=$((n + 1))
-      [[ "$line" =~ ^[[:space:]]*(#|$) ]] && continue
-      if [[ ! "$line" =~ ^[[:space:]]*([A-Z][A-Z0-9_]*)=(.*)$ ]]; then KA_BAD+=("line $n: $line"); continue; fi
+      # Keys first: most lines are one, and a comment or blank line can't match.
+      if [[ ! "$line" =~ ^[[:space:]]*([A-Z][A-Z0-9_]*)=(.*)$ ]]; then
+        [[ "$line" =~ ^[[:space:]]*(#|$) ]] || KA_BAD+=("line $n: $line")
+        continue
+      fi
       key=${BASH_REMATCH[1]}; ka_unquote_to "${BASH_REMATCH[2]}"; v=$KA_V
       if [[ -z "${KA_KIND[$key]:-}" ]]; then KA_UNKNOWN+=("$key"); continue; fi
       if [[ "${KA_KIND[$key]}" == s ]]; then KA[$key]=$v
