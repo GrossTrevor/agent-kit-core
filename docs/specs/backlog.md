@@ -3726,3 +3726,22 @@ After core-suite-speed's T3.4, `kit-status --check` on a fixture of 3 specs stil
 - **Revisit when:** none
 
 After an "alone" test file, or an ordinary one, has given up its 20-minute wait for a hung file, the suite keeps a marker for that kind until a file of that kind next gets the gate (`ts_run`, `tests/suite.sh`). If the hung file has ended by then but healthy files hold the gate at that moment, the next files of that kind run beside them at once, every one until one of them gets the gate (the second look at review A saw all three "alone" files do it, with the marker set by hand). The likeliest case is the second or third "alone" file after the first gave up, and the cost is a measuring test that may fail on a busy machine, never a false pass. It takes a file hung for 20 minutes first. Closing it needs to know who holds the gate. Found in core-suite-speed's fix round for review A.
+
+### B-434: Several runs on one machine at once, without interfering
+- **Kind:** idea · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2027-01-01
+- **Source:** the user, 2027-01-01, during core-suite-speed
+- **Revisit when:** none
+
+The user's need (2027-01-01): several runs on one machine at the same time, without interfering. That day a Hawthorne run in another kit's repo and the core-suite-speed lead shared 8 cores, and neither knew of the other. The lead's agents ran tests beside the run for hours, and a timed baseline had to be stopped when the user mentioned the run.
+
+core-suite-speed closes part of it: whole core suites share one limit for the machine, and the files that measure time run alone among them (R14, R20). It reaches a kit only once the release is synced there.
+
+Still open:
+- Work that takes no slot: a test file run by path (what agents mostly do), the other steps of `agent-verify` (type checks, builds, a repo's own tests), e2e services, installs.
+- Nothing says a run is active elsewhere on the machine. A lead, `moab prep` and release-check could ask before heavy or timed work, and say so or wait. Today each run's state is only in its own repo.
+- No priority: an unattended run should come before attended background work.
+- Tests with tight time limits fail on a busy machine (B-332 was one). Each needs a limit that holds under load, or the "alone" group.
+- Timing needs a quiet machine. A way to reserve it for a stretch, which the others respect, would replace asking the user.
+
+A possible first step: a small machine-wide register of active runs (repo, kind, since when, process still alive), read by `kit-info` and the front doors, and the same slots offered to `agent-verify`'s steps through one wrapper. Not designed or tried. Related: B-424, B-337, B-357.
