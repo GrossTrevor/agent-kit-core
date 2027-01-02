@@ -6,7 +6,8 @@
 # It clones this repo into <scratch>/src at HEAD (only committed work is checked), builds the release there, lays out a
 # scratch kit from tests/mocks/web/kit, syncs the tarball into it (checksums, then the release's own tests/run.sh: about
 # 30 minutes), runs the kit's installer with a scratch HOME and stubbed tools, then enables a scratch git repo. It
-# writes only inside the scratch directory: HOME, XDG and git config all point there, and dist/ is the clone's.
+# writes only inside the scratch directory (HOME, XDG and git config all point there, and dist/ is the clone's), and its
+# suite in the core-tests-<uid> that all suites share.
 # Each step's full output is <scratch>/logs/<step>.log; a failure prints that log's tail.
 # Exit: 0 `release-check: PASS <version> (<n> files, sha256 <sum>)`, 1 `release-check: FAIL <step>: <why>`.
 set -uo pipefail
