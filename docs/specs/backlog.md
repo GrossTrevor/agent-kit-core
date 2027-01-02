@@ -3745,3 +3745,18 @@ Still open:
 - Timing needs a quiet machine. A way to reserve it for a stretch, which the others respect, would replace asking the user.
 
 A possible first step: a small machine-wide register of active runs (repo, kind, since when, process still alive), read by `kit-info` and the front doors, and the same slots offered to `agent-verify`'s steps through one wrapper. Not designed or tried. Related: B-424, B-337, B-357.
+
+### B-435: Run core test files on a second machine the user names
+- **Kind:** idea · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2027-01-01
+- **Source:** the user, 2027-01-01
+- **Revisit when:** none
+
+The user's idea (2027-01-01, proposed for 0.10.2): hand core test files to a second machine that the user names, local or remote, with a queue, and start it on demand. In the user's case that would be another Proxmox guest on the same host.
+
+Assessed that day, not specced:
+- A guest on the same host adds little speed. This VM has 8 virtual cores. The processor is a Ryzen 7 8745HS, which has 8 real cores and 16 threads (from general knowledge, not read on the host), so the rest are second threads of the same cores. A few more virtual cores for this VM would reach them with no code.
+- On another physical machine it could about double the capacity for full suites, the only thing that does.
+- What it would take: a runner over ssh that copies the tree by content, slots on both sides, the same tool versions, results and logs brought back, and a rule for a machine that is asleep, lost halfway or has different tools. A lost machine must never read as a pass. The run's guard and sandbox have to allow the connection, and keys stay the user's.
+
+Take it up when both hold: B-336's first measurement (core-affected-tests T1) leaves `fast` or `full` too slow, and there is a second physical machine to use. Related: B-434, B-336.
