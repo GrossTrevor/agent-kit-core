@@ -1,0 +1,18 @@
+diff --git a/tests/test-headsup-send-0-10-0.sh b/tests/test-headsup-send-0-10-0.sh
+index 87751fd..791e542 100755
+--- a/tests/test-headsup-send-0-10-0.sh
++++ b/tests/test-headsup-send-0-10-0.sh
+@@ -285,10 +285,11 @@ c_size() {
+ }
+ c_text() {
+   local m=$1 i n=0 can
+-  fresh "$m"; can="$C/canary"
++  # Named as ~/canary in the text: a long scratch path (release-check's) took the text over its 200 characters.
++  fresh "$m"; can="$HOME/canary"; rm -f "$can"
+   local -a IN=(
+     $'one\ntwo\r\nthree\tfour' $'\e[31mred\e[0m' $'c1 \u0085x\u009bx' $'dir \u202ex\u2066x\u200fx\u061cx' $'sep \u2028x\u2029x'
+-    $'\n  trimmed \n' '"quoted" and '"'single'"' \ back\n \(.x) %s %d' "\$(touch $can) \`touch $can\` ; touch $can" 'H-9 --hold alpha/T3'
++    $'\n  trimmed \n' '"quoted" and '"'single'"' \ back\n \(.x) %s %d' '$(touch ~/canary) `touch ~/canary` ; touch ~/canary' 'H-9 --hold alpha/T3'
+   )
+   local -a OUT=(
+     'one two  three four' '[31mred [0m' 'c1  x x' 'dir  x x x x' 'sep  x x'
