@@ -128,9 +128,18 @@ The same mode taking a spec again skips this check. `hawthorne init` refuses an 
 (`UV_TOOL_DIR=$TMPDIR/uv-tools uvx --from shellcheck-py shellcheck -x -S style <files>` works without installing it).
 Scripts are Bash with `set -uo pipefail`, and shellcheck-clean.
 
+`TEST_JOBS` is how many test files one suite runs at once. All suites of one user together stay within the core count, or
+`TEST_JOBS_MACHINE`. Each result line ends with the file's seconds, and the next run starts the slowest first. In a kit's
+vendored copy, a full pass is recorded, and a later run on the same files runs core-check only and says so:
+`# SKIPPED agent-kit-core <version>: these files passed in full at <time> (<n> test files). CORE_TESTS_FORCE=1 runs them again.`
+Any change to the copy runs everything again. In this repo nothing is skipped. The records, times and locks are in
+`core-tests-<uid>/`, in the first usable one of `CORE_TESTS_DIR`, `/tmp/claude-<uid>` and `${TMPDIR:-/tmp}`.
+`tests/suite.sh` holds the code for all this.
+
 A release: bump `VERSION`, add a `CHANGELOG.md` entry, commit, then `tools/release-check.sh`. It builds the release
 from a scratch clone, syncs it into a scratch copy of the web mock kit (running the release's own tests), installs it
-under a scratch `HOME` and enables a scratch repo, and writes nothing else. Then `tools/make-release.sh`. It builds from
+under a scratch `HOME` and enables a scratch repo. Outside its scratch directory it writes only the suite's shared
+`core-tests-<uid>/`. Then `tools/make-release.sh`. It builds from
 the committed tree only, reproducibly, and leaves `docs/specs/` out (`.gitattributes`). Copy `dist/agent-kit-core-<ver>.tar.gz` and its `.sha256` to the kit, then:
 
 ```bash
@@ -139,7 +148,7 @@ core/tools/sync-core.sh agent-kit-core-<ver>.tar.gz --into <kit>/<dir>/core   # 
 
 It checks the checksum and every file's, replaces `core/` wholesale and runs the core's tests there. In the kit's own
 checks, `core/tools/core-check.sh` fails if anyone edited the vendored copy, and `core/tests/run.sh` reruns the
-contract tests. A change to the core is made here and released, never in a kit.
+contract tests, unless these files already passed (above). A change to the core is made here and released, never in a kit.
 
 ## Writing an adapter
 

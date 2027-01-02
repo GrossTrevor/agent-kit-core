@@ -215,9 +215,15 @@ lives in ADAPTER.md, so read it before adding one.
 - **Nothing kit-specific.** A kit changes what runs through config and adapter keys, never by editing the driver.
 - **Tests call the core's copy by path** (`$CORE/bin/agent-verify`), never one found on PATH, so they hold in a kit's
   vendored `core/` too.
-- **`agent-verify fast` and `full` take about 27 to 35 minutes each here** (`fast` always runs `tests/run.sh`), past the
-  600 s foreground limit of an agent's shell: start them in the background and wait, rather than letting one time out
-  mid-run. A run keeps all 8 cores busy, so never run one beside another test run.
+- **`agent-verify fast` and `full` take about 50 minutes each here** (8 cores, `TEST_JOBS=6`; `fast` always runs
+  `tests/run.sh`), past the 600 s foreground limit of an agent's shell: start them in the background and wait, rather
+  than letting one time out mid-run. Whole suites share the cores, but a test file run by path takes no slot, so never
+  time anything beside another run.
+- **`tests/suite.sh` isn't locked, and `tests/run.sh` is** (core-suite-speed D-3). So what decides the exit code stays in
+  `run.sh`: the totals, which files must run, that core-check runs on every run, a skip too, and that a broken
+  `suite.sh` stops the suite. Keep it that way, or an agent's edit could turn a failing suite green.
+- **A skip or a record is refused whenever something can't be told.** A wrong "same" in `ts_fingerprint` skips a suite that
+  should run. A new input that can change a result goes into the fingerprint, with a case in a new test file.
 
 ## Install, enable and release (`tools/`, `lib/install/`, `templates/`)
 
@@ -227,8 +233,8 @@ lives in ADAPTER.md, so read it before adding one.
 - **`tools/kit-enable.sh`** turns the kit on in a repo or a workspace. It writes only what's missing, never overwrites
   or deletes a file, and never commits. Tests run it on scratch repos in `$WORK`.
 - **`tools/release-check.sh`** builds the release from a scratch clone of `HEAD`, syncs it into a scratch copy of
-  `tests/mocks/web`, installs it under a scratch `HOME` and enables a scratch repo. It writes nothing outside its
-  scratch directory. Its sync runs the release's whole `tests/run.sh`, so start it in the background; `tests/run.sh`
+  `tests/mocks/web`, installs it under a scratch `HOME` and enables a scratch repo. Outside its
+  scratch directory it writes only the suite's shared `core-tests-<uid>/`. Its sync runs the release's whole `tests/run.sh`, so start it in the background; `tests/run.sh`
   never runs it.
 - **`tools/agent-eval.sh`** runs agent eval sweeps on the tasks in `tools/eval/tasks/`. Only the user starts `run`: it
   spends money, and it refuses inside Claude Code and Hawthorne runs. Agents may use `list`, `size` and `compare`.
@@ -259,6 +265,11 @@ lives in ADAPTER.md, so read it before adding one.
 - Prefix every local in a sourced shared lib (`_sft_tl`, not `tl`): an unprefixed name made `shellcheck -x` flag
   SC2178, SC2128 and SC2153 in locked tests that use it otherwise, so `tests/run.sh` failed with every verify file
   green. Implementers run `tests/run.sh`'s whole shellcheck list, not only their own files.
+- **`mkdir` isn't a lock here:** uutils `mkdir` 0.10.0 let more than one racing caller win in 95 of 200 tries. Use `set -C`
+  with `>` (`kc_lock_try`) or `flock`.
+- **Dropping a second `ka_load` also drops its resets.** core-suite-speed removed one from `kit-status`, and the answer
+  `adapter.sh` had given for the current directory was then used for the repo's root. Clear `KA_PROBED` when `KIT_ROOT` changes.
+- A glob that can't read its folder, or that `GLOBIGNORE` filters, gives an empty or short list and no error.
 - A guard or check that lists files never relies on a shell glob: `noglob` (or `SHELLOPTS`) turns it off, and
   `*` skips names starting with `.`. List with `find … -print0`.
 - Before a new test file's first commit (the test guard locks it after): mode 100755 (`git ls-files -s`),
