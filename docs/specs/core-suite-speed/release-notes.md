@@ -4,7 +4,7 @@ A vendored suite that already passed is skipped, several suites share one machin
 requirements.md (R1-R26), design.md, plan.md's "Defaults taken", D-1 A, D-2 A, D-3 A, evidence.md and the code on the branch. The release's own
 CHANGELOG.md, VERSION and MIGRATION.md text is S10's.
 
-The skip has only run on test fixtures so far. S10's day run of release-check is the first chance to see it on a real synced kit.
+The skip was seen once on a real synced kit, the scratch kit that release-check builds: 3,198 s for the full run, then 3 s (evidence.md).
 
 ## CHANGELOG lines
 
@@ -58,6 +58,8 @@ From `git diff --name-only main HEAD -- tests/`:
 - New, not a test: `tests/suite.sh`, the part of the runner that isn't locked.
 - The user's locked edits (D-2, D-3): `tests/run.sh` in two patches, and one Docker stub line each in `tests/test-slot-verify.sh` and
   `tests/test-verify-modes.sh`.
+- One more locked edit by the user, outside the spec: `tests/test-headsup-send-0-10-0.sh` failed wherever its scratch path was over 28 characters, as
+  release-check's always is. Its text now names a file as `~/canary`. The checks are the same.
 
 No mock changed.
 

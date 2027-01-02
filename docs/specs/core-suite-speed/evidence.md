@@ -46,3 +46,19 @@ a command, too small to show on its test file.
 
 T3.5 had to show first that lock waits matter (the plan's line is 5% of both targets). A throwaway trial that waited 0.02 s between tries instead of 0.1 s
 took the same two targets from 4.50 to 2.29 s and from 10.10 to 7.61 s, so it was built.
+
+## A real skip
+
+On 2027-01-02, in the scratch kit that `tools/release-check.sh` synced from 14d305a (0.9.1 in `VERSION`), its `core/tests/run.sh` ran twice:
+
+| run | time | result |
+|---|---|---|
+| first | 3,198 s | 525 of 525, core-check and shellcheck included |
+| second | 3 s | `# SKIPPED agent-kit-core 0.9.1: these files passed in full at 2027-01-02T08:45:20Z (523 test files).` and core-check |
+
+The first run's time isn't comparable with the tables above: it ran five files at once, for a while beside other tests. The copy still matched its
+`MANIFEST` afterwards, so the real test files leave it unchanged.
+
+That release-check itself had failed on one file, `test-headsup-send-0-10-0.sh`, and main has the same fault: with a scratch path over 28 characters, its
+text passes the 200 that a heads-up may have. The user fixed the test in 04c3db7. It passes at 41 and 80 characters, 1,572 checks, and still fails when
+`hawthorne` runs the text.
