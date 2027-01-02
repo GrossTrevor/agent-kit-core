@@ -77,6 +77,10 @@ listed=1 scripts=()
 list=$(for f in bin/* lib/*.sh lib/*/*.sh hooks/*.sh tests/*.sh tools/*.sh tests/mocks/*/kit/*.sh tests/mocks/*/bin/*; do
     [[ ! -e "$f" && ! -L "$f" ]] || printf '%s\n' "$f" || exit 1
   done | sort -u; [[ "${PIPESTATUS[*]}" == "0 0" ]]) || listed=0
+# A glob gives no status when its folder can't be read or GLOBIGNORE filters it, so find has to name the same files.
+if ! seen=$(for d in bin lib hooks tests tools; do [[ ! -e "$d" ]] || find "$d" ! -type d || exit 1; done |
+    grep -E '^(bin/[^/.][^/]*|lib/([^/.][^/]*/)?[^/.][^/]*[.]sh|(hooks|tests|tools)/[^/.][^/]*[.]sh|tests/mocks/[^/.][^/]*/(kit/[^/.][^/]*[.]sh|bin/[^/.][^/]*))$' |
+    sort -u; [[ "${PIPESTATUS[*]}" == "0 0 0" ]]) || [[ "$seen" != "$list" ]]; then listed=0; fi
 [[ -z "$list" ]] || mapfile -t scripts <<<"$list"
 (( ${#scripts[@]} )) || listed=0
 linted=0
