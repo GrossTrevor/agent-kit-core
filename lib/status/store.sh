@@ -14,6 +14,7 @@ die() { printf 'kit-status: %s\n' "$*" >&2; exit 2; }
 say_err() { printf 'kit-status: %s\n' "$*" >&2; }
 
 status_env() {  # sets ROOT, MAIN, SPECS_DIR, STATUS_DIR, PREFIX; prints why and fails when the kit isn't on here
+  KA_PROBED=""  # the trust check asked adapter.sh with KIT_ROOT at $PWD; from here on it is MAIN
   if kc_multi; then
     ROOT=$(kc_find_root "$PWD") || { say_err "this isn't inside a kit-enabled workspace (no $(ka_get ENABLE_MARKER) above here) — $(ka_get ENABLE_HINT)"; return 1; }
   else
