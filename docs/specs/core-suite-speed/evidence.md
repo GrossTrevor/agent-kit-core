@@ -12,9 +12,15 @@ One `agent-verify full` with `TEST_JOBS=6 TEST_JOBS_MACHINE=8`. The suite's own 
 | | head | suite | whole run | result | files' seconds added up |
 |---|---|---|---|---|---|
 | before | 32114a8 | 3,103 s | 3,109 s | `VERIFY full: PASS (7 steps; untested: 17 files)`, 515 of 515 | 17,590 |
-| after | | | | not run yet (T3.6) | |
+| after | 2b9c14b | 2,868 s | 2,873 s | `VERIFY full: PASS (7 steps; untested: 32 files)`, 524 of 524 | 16,192 |
 
-"Before" has everything in the spec except the speed-ups (T3).
+The suite took 235 s less (-7.6%), with nine more test files. "Before" has everything in the spec except the speed-ups (T3).
+
+- The 514 files in both runs add up to 17,590 s before and 16,011 s after (-9.0%). The nine new files add 181 s.
+- Most of that is in the `install` tests: `test-install-pending-0-8-0.sh` took 471 s before and 313 s after.
+- Both runs started without saved times, so both used the default order. What starting the slowest files first gains wasn't measured.
+- It is one run each, as R11 asks, so a small part of the difference can be chance.
+- A full run on 5bb6776 also passed, 522 of 522. Its 3,149 s don't count: it ran five files at once, beside reviewers and other agents.
 
 ## Each speed-up
 
