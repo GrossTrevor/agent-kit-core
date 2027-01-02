@@ -72,7 +72,8 @@ lock_acquire() {  # kc_lock_try (lib/common.sh): one holder, even under parallel
   # A signal between the lock file's creation and LOCKED would leave the lock behind, so until then it is only noted.
   # shellcheck disable=SC2064  # the signal's name is fixed here, on purpose
   for _la_s in TERM INT HUP; do trap "_la_got=$_la_s" "$_la_s"; done
-  for (( i = 0; i < 100; i++ )); do
+  # Most holders are brief, so the first waits are short: 25 x 0.02 s + 95 x 0.1 s, still 10 s in all.
+  for (( i = 0; i < 120; i++ )); do
     if ( trap '' TERM INT HUP; kc_lock_try "$l" ); then
       LOCKED=$l
       # shellcheck disable=SC2064
@@ -83,7 +84,7 @@ lock_acquire() {  # kc_lock_try (lib/common.sh): one holder, even under parallel
       return 0
     fi
     [[ -z "$_la_got" ]] || lock_signal "$_la_got"
-    sleep 0.1
+    if (( i < 25 )); then sleep 0.02; else sleep 0.1; fi
   done
   trap - TERM INT HUP
   [[ -z "$_la_got" ]] || lock_signal "$_la_got"
