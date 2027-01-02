@@ -219,7 +219,7 @@ lives in ADAPTER.md, so read it before adding one.
   `tests/run.sh`), past the 600 s foreground limit of an agent's shell: start them in the background and wait, rather
   than letting one time out mid-run. Whole suites share the cores, but a test file run by path takes no slot, so never
   time anything beside another run.
-- **`tests/suite.sh` isn't locked, and `tests/run.sh` is** (core-suite-speed D-3). So what decides the exit code stays in
+- **`tests/suite.sh` isn't locked, and `tests/run.sh` is** (core-suite-speed's design.md). So what decides the exit code stays in
   `run.sh`: the totals, which files must run, that core-check runs on every run, a skip too, and that a broken
   `suite.sh` stops the suite. Keep it that way, or an agent's edit could turn a failing suite green.
 - **A skip or a record is refused whenever something can't be told.** A wrong "same" in `ts_fingerprint` skips a suite that

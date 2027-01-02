@@ -14,7 +14,8 @@ One `agent-verify full` with `TEST_JOBS=6 TEST_JOBS_MACHINE=8`. The suite's own 
 | before | 32114a8 | 3,103 s | 3,109 s | `VERIFY full: PASS (7 steps; untested: 17 files)`, 515 of 515 | 17,590 |
 | after | 2b9c14b | 2,868 s | 2,873 s | `VERIFY full: PASS (7 steps; untested: 32 files)`, 524 of 524 | 16,192 |
 
-The suite took 235 s less (-7.6%), with nine more test files. "Before" has everything in the spec except the speed-ups (T3).
+The suite took 235 s less (-7.6%), with nine more test files. "Before" has everything in the spec except the speed-ups (T3)
+and review B's fixes: `run.sh-r1.patch`, three small fixes and two of the nine new test files. So the 235 s is the net of all of these, not the speed-ups alone.
 
 - The 514 files in both runs add up to 17,590 s before and 16,011 s after (-9.0%). The nine new files add 181 s.
 - Most of that is in the `install` tests: `test-install-pending-0-8-0.sh` took 471 s before and 313 s after.
